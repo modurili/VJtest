@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>星湖ジェネレーター // 3D 音楽連動パーティクルアート</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg-void: #04060b;
+    --bg-chassis: #0b0f18;
+    --bg-panel: #101522;
+    --bg-module: #151c2c;
+    --bg-well: #090d16;
+    --border-hair: #273147;
+    --border-bright: #3e4c6e;
+    --text-primary: #f1f5fc;
+    --text-secondary: #aab6cf;
+    --text-muted: #6c7996;
+    --accent-cyan: #38bdf8;
+    --accent-violet: #c084fc;
+    --accent-lime: #a3e635;
+    --accent-amber: #fbbf24;
+    --accent-rose: #fb7185;
+    --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "SF Mono", "Menlo", "Consolas", ui-monospace, monospace;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 12px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: 60px 1fr;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ===== TOP BAR ===== */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: linear-gradient(180deg, #131a29 0%, #0d111c 100%);
+    border-bottom: 1px solid var(--border-hair);
+    z-index: 40;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topbar::-webkit-scrollbar { display: none; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    padding-right: 14px;
+    border-right: 1px solid var(--border-hair);
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(192,132,252,0.22));
+    border: 1px solid rgba(56,189,248,0.48);
+    display: grid;
+    place-items: center;
+  }
+  .brand-title {
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    color: var(--text-primary);
+    white-space: nowrap;
+  }
+  .brand-sub {
+    font-size: 10.5px;
+    color: var(--accent-cyan);
+    display: block;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .seg-group {
+    display: flex;
+    background: var(--bg-well);
+    border: 1px solid var(--border-hair);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .seg-item {
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .seg-item:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+  .seg-item.active {
+    background: rgba(56,189,248,0.2);
+    color: #e0f2fe;
+    box-shadow: inset 0 0 0 1px rgba(56,189,248,0.6);
+  }
+
+  .transport-btn {
+    height: 38px;
+    min-width: 38px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-module);
+    border: 1px solid var(--border-hair);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    transition: all 0.14s ease;
+  }
+  .transport-btn:hover { border-color: var(--border-bright); background: #1e263a; }
+  .transport-btn.active {
+    border-color: rgba(56,189,248,0.75);
+    color: var(--accent-cyan);
+    background: rgba(56,189,248,0.14);
+  }
+  .transport-btn.play-btn.active {
+    border-color: rgba(163,230,53,0.8);
+    color: var(--accent-lime);
+    background: rgba(163,230,53,0.15);
+  }
+
+  .source-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 210px;
+    max-width: 440px;
+  }
+
+  .custom-input-wrap {
+    flex: 1;
+    height: 38px;
+    background: var(--bg-well);
+    border: 1px solid var(--border-hair);
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    padding: 0 11px;
+    overflow: hidden;
+  }
+  .custom-input-wrap:focus-within {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 0 1px rgba(56,189,248,0.3);
+  }
+  .editable-url {
+    flex: 1;
+    min-width: 90px;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+  }
+  .editable-url:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    pointer-events: none;
+  }
+
+  .pill-btn {
+    height: 36px;
+    padding: 0 13px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-module);
+    border: 1px solid var(--border-hair);
+    color: var(--text-primary);
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: all 0.14s ease;
+  }
+  .pill-btn:hover { border-color: var(--border-bright); background: #202a40; }
+  .pill-btn.cyan { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.62); color: #bae6fd; }
+  .pill-btn.violet { background: rgba(192,132,252,0.18); border-color: rgba(192,132,252,0.62); color: #f3e8ff; }
+  .pill-btn.lime { background: rgba(163,230,53,0.16); border-color: rgba(163,230,53,0.62); color: #d9f99d; }
+  .pill-btn.rose { background: rgba(251,113,133,0.14); border-color: rgba(251,113,133,0.52); color: #fecdd3; }
+  .pill-btn.sm { height: 28px; padding: 0 10px; font-size: 11px; }
+
+  .telemetry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .metric-chip {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    background: var(--bg-well);
+    border: 1px solid var(--border-hair);
+    border-radius: 5px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .metric-chip b { color: var(--text-primary); }
+
+  /* ===== HELP BADGE & FLOATING TOOLTIP ===== */
+  .help-q {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: rgba(100,116,139,0.22);
+    border: 1px solid rgba(148,163,184,0.45);
+    color: #cbd5e1;
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: help;
+    flex-shrink: 0;
+    margin-left: 5px;
+    transition: all 0.14s ease;
+    line-height: 1;
+  }
+  .help-q:hover {
+    background: rgba(56,189,248,0.28);
+    border-color: var(--accent-cyan);
+    color: #fff;
+  }
+
+  .tooltip-float {
+    position: fixed;
+    max-width: 280px;
+    background: rgba(12, 17, 30, 0.98);
+    border: 1px solid var(--accent-cyan);
+    color: var(--text-primary);
+    padding: 10px 13px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.72);
+    z-index: 9999;
+    pointer-events: none;
+    display: none;
+  }
+  .tooltip-float b {
+    display: block;
+    color: var(--accent-cyan);
+    font-size: 12.5px;
+    margin-bottom: 3px;
+  }
+
+  /* ===== WORKSPACE ===== */
+  .workspace {
+    display: grid;
+    grid-template-columns: 1fr 456px;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+  }
+  .workspace.rack-collapsed {
+    grid-template-columns: 1fr 0px;
+  }
+
+  /* ===== 3D STAGE & SCOPE ===== */
+  .stage-col {
+    display: grid;
+    grid-template-rows: 1fr 146px;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+    background: var(--bg-void);
+  }
+  .stage-col.scope-collapsed {
+    grid-template-rows: 1fr 38px;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: grab;
+    background: #04060b;
+  }
+  .canvas-wrap:active { cursor: grabbing; }
+  #glCanvas { display: block; width: 100%; height: 100%; }
+
+  .stage-hud {
+    position: absolute;
+    top: 14px; left: 14px;
+    display: flex; align-items: center; gap: 10px;
+    pointer-events: none; z-index: 12;
+  }
+  .hud-badge {
+    background: rgba(8, 12, 22, 0.78);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(68, 82, 115, 0.7);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11.5px; font-weight: 700;
+    color: var(--text-primary);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .led {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #475569; transition: all 0.1s ease;
+  }
+  .led.on-cyan { background: var(--accent-cyan); box-shadow: 0 0 10px var(--accent-cyan); }
+  .led.on-lime { background: var(--accent-lime); box-shadow: 0 0 10px var(--accent-lime); }
+  .led.on-violet { background: var(--accent-violet); box-shadow: 0 0 10px var(--accent-violet); }
+  .led.on-amber { background: var(--accent-amber); box-shadow: 0 0 10px var(--accent-amber); }
+  .led.on-rose { background: var(--accent-rose); box-shadow: 0 0 10px var(--accent-rose); }
+
+  .stage-hint {
+    position: absolute; bottom: 12px; left: 14px;
+    font-size: 11.5px; color: rgba(203, 213, 225, 0.8);
+    background: rgba(6, 9, 18, 0.62); backdrop-filter: blur(6px);
+    padding: 5px 11px; border-radius: 5px; pointer-events: none; z-index: 10;
+  }
+
+  /* YouTube Monitor */
+  .yt-pip {
+    position: absolute; right: 16px; bottom: 16px; width: 320px;
+    background: rgba(11, 15, 24, 0.94); backdrop-filter: blur(12px);
+    border: 1px solid var(--border-bright); border-radius: var(--radius-md);
+    overflow: hidden; box-shadow: 0 14px 40px rgba(0,0,0,0.72);
+    z-index: 20; display: none;
+  }
+  .yt-pip.visible { display: block; }
+  .yt-pip.minimized .yt-frame-wrap { height: 0; }
+  .yt-pip-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: #141b2c; border-bottom: 1px solid var(--border-hair);
+    cursor: move; font-size: 11.5px; font-weight: 700;
+  }
+  .yt-frame-wrap { width: 100%; height: 180px; background: #000; transition: height 0.2s ease; }
+  .yt-frame-wrap iframe, #ytPlayerHost { width: 100%; height: 100%; border: none; }
+  .yt-sync-note {
+    padding: 7px 10px; font-size: 11px; color: var(--text-secondary);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #0d121d; border-top: 1px solid var(--border-hair);
+  }
+
+  /* File Drop Overlay */
+  .drop-overlay {
+    position: absolute; inset: 14px; border: 2px dashed var(--accent-cyan);
+    border-radius: var(--radius-lg); background: rgba(8, 13, 24, 0.88);
+    display: none; place-items: center; z-index: 50; pointer-events: none;
+  }
+  .drop-overlay.visible { display: grid; }
+  .drop-overlay-inner { text-align: center; color: var(--accent-cyan); font-size: 18px; font-weight: 800; }
+
+  /* ===== BOTTOM SIGNAL MONITOR ===== */
+  .scope-bar {
+    background: var(--bg-chassis);
+    border-top: 1px solid var(--border-hair);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .scope-head {
+    height: 38px; min-height: 38px; padding: 0 14px;
+    display: flex; align-items: center; gap: 10px;
+    background: #0f1522; border-bottom: 1px solid var(--border-hair);
+  }
+  .scope-title {
+    font-size: 12px; font-weight: 700; color: var(--text-primary);
+    display: flex; align-items: center; gap: 6px; cursor: pointer;
+  }
+  .scope-body {
+    flex: 1; display: grid; grid-template-columns: 1.45fr 1fr 230px;
+    gap: 10px; padding: 8px 14px; overflow: hidden;
+  }
+  .scope-box {
+    background: var(--bg-well); border: 1px solid var(--border-hair);
+    border-radius: var(--radius-sm); position: relative; overflow: hidden;
+  }
+  .scope-box canvas { display: block; width: 100%; height: 100%; }
+  .scope-label {
+    position: absolute; top: 5px; left: 9px;
+    font-size: 10.5px; font-weight: 700; color: var(--text-muted); pointer-events: none;
+  }
+  .band-meters {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 6px; padding: 8px 10px; height: 100%; align-items: end;
+  }
+  .band-col { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 4px; }
+  .band-track {
+    width: 100%; flex: 1; background: #141c2e; border-radius: 3px;
+    overflow: hidden; display: flex; align-items: flex-end;
+  }
+  .band-fill { width: 100%; height: 0%; border-radius: 3px; transition: height 0.04s linear; }
+  .band-name { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); white-space: nowrap; }
+
+  /* ===== RIGHT INSPECTOR RACK ===== */
+  .rack {
+    background: var(--bg-chassis);
+    border-left: 1px solid var(--border-hair);
+    display: flex; flex-direction: column; height: 100%; overflow: hidden;
+  }
+  .rack-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    background: #0d121d; border-bottom: 1px solid var(--border-hair); flex-shrink: 0;
+  }
+  .rack-tab {
+    padding: 13px 4px; text-align: center;
+    font-size: 12px; font-weight: 800; color: var(--text-secondary);
+    cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .rack-tab:hover { color: var(--text-primary); background: rgba(255,255,255,0.03); }
+  .rack-tab.active {
+    color: #e0f2fe; border-bottom-color: var(--accent-cyan);
+    background: rgba(56,189,248,0.1);
+  }
+
+  .rack-scroll {
+    flex: 1; overflow-y: auto; padding: 14px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .rack-scroll::-webkit-scrollbar { width: 6px; }
+  .rack-scroll::-webkit-scrollbar-thumb { background: #2d3852; border-radius: 3px; }
+
+  .rack-pane { display: none; flex-direction: column; gap: 14px; }
+  .rack-pane.active { display: flex; }
+
+  .module-card {
+    background: var(--bg-module);
+    border: 1px solid var(--border-hair);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+  .module-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 13px; background: rgba(0,0,0,0.24);
+    border-bottom: 1px solid var(--border-hair);
+  }
+  .module-title {
+    font-size: 12.5px; font-weight: 800; color: var(--text-primary);
+    display: flex; align-items: center;
+  }
+  .module-body {
+    padding: 13px; display: flex; flex-direction: column; gap: 13px;
+  }
+
+  /* ===== LAYER LIST CARDS ===== */
+  .layer-tabs {
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .layer-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 11px; border-radius: 8px;
+    background: var(--bg-well); border: 1px solid var(--border-hair);
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  .layer-item:hover { border-color: var(--border-bright); }
+  .layer-item.selected {
+    border-color: var(--accent-cyan);
+    background: rgba(56,189,248,0.1);
+  }
+  .layer-swatch {
+    width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+    box-shadow: 0 0 10px currentColor;
+  }
+  .layer-meta { flex: 1; min-width: 0; }
+  .layer-name { font-size: 12.5px; font-weight: 800; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .layer-sub { font-size: 11px; color: var(--text-secondary); }
+  .layer-status {
+    font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 10px;
+    background: #1e293b; color: var(--text-muted); white-space: nowrap;
+  }
+  .layer-status.lit {
+    background: rgba(163,230,53,0.2); color: var(--accent-lime);
+    box-shadow: 0 0 10px rgba(163,230,53,0.3);
+  }
+
+  /* ===== THRESHOLD SLIDER WITH LIVE LEVEL METER ===== */
+  .thresh-box {
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .thresh-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 700; color: var(--text-secondary);
+  }
+  .thresh-head b { color: var(--text-primary); font-family: var(--font-mono); }
+  .thresh-track {
+    height: 26px; background: var(--bg-well); border: 1px solid var(--border-hair);
+    border-radius: 6px; position: relative; cursor: ew-resize; overflow: hidden;
+  }
+  .thresh-meter {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    transition: width 0.04s linear; opacity: 0.72; pointer-events: none;
+  }
+  .thresh-line {
+    position: absolute; top: 0; bottom: 0; width: 4px;
+    background: #fff; transform: translateX(-50%);
+    box-shadow: 0 0 10px #fff; pointer-events: none;
+  }
+  .thresh-tag {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    font-size: 10.5px; font-weight: 800; color: rgba(255,255,255,0.85);
+    pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+  }
+
+  /* ===== CUSTOM KNOB ===== */
+  .knob-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 8px;
+  }
+  .knob-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .knob-cell {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 4px;
+  }
+  .knob-svg-wrap { width: 64px; height: 64px; cursor: ns-resize; }
+  .knob-svg-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .knob-label-row {
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--text-secondary);
+    text-align: center;
+  }
+  .knob-val {
+    font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+    color: var(--text-primary); background: var(--bg-well);
+    border: 1px solid var(--border-hair); border-radius: 4px;
+    padding: 2px 7px; min-width: 56px; text-align: center;
+  }
+
+  /* ===== CHIP SELECTOR ===== */
+  .field-label {
+    display: flex; align-items: center;
+    font-size: 11.5px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px;
+  }
+  .chip-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  .chip-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+  .chip-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .chip-opt {
+    padding: 8px 4px; text-align: center;
+    background: var(--bg-well); border: 1px solid var(--border-hair);
+    border-radius: 6px; font-size: 11.5px; font-weight: 700;
+    color: var(--text-secondary); cursor: pointer; transition: all 0.12s ease;
+    white-space: nowrap;
+  }
+  .chip-opt:hover { color: var(--text-primary); border-color: var(--border-bright); }
+  .chip-opt.active {
+    background: rgba(56,189,248,0.18); border-color: var(--accent-cyan);
+    color: #e0f2fe;
+  }
+
+  /* ===== TOGGLE ===== */
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0;
+  }
+  .toggle-label {
+    display: flex; align-items: center;
+    font-size: 12px; font-weight: 700; color: var(--text-primary);
+  }
+  .toggle-sw {
+    width: 44px; height: 24px; border-radius: 12px;
+    background: var(--bg-well); border: 1px solid var(--border-hair);
+    position: relative; cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;
+  }
+  .toggle-sw::after {
+    content: ""; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--text-muted); top: 3px; left: 3px; transition: all 0.15s ease;
+  }
+  .toggle-sw.on { border-color: var(--accent-cyan); background: rgba(56,189,248,0.22); }
+  .toggle-sw.on::after { left: 23px; background: var(--accent-cyan); box-shadow: 0 0 10px var(--accent-cyan); }
+
+  /* ===== FADER & HUE STRIP ===== */
+  .fader-row { display: flex; flex-direction: column; gap: 6px; }
+  .fader-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+  .fader-head b { color: var(--text-primary); font-family: var(--font-mono); }
+  .fader-track {
+    height: 18px; background: var(--bg-well); border: 1px solid var(--border-hair);
+    border-radius: 9px; position: relative; cursor: ew-resize; overflow: hidden;
+  }
+  .fader-fill {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: linear-gradient(90deg, rgba(56,189,248,0.45), var(--accent-cyan));
+    pointer-events: none;
+  }
+  .fader-thumb {
+    position: absolute; top: 2px; bottom: 2px; width: 8px;
+    background: #fff; border-radius: 4px; transform: translateX(-50%); pointer-events: none;
+  }
+  .hue-strip {
+    height: 22px; border-radius: 6px; border: 1px solid var(--border-hair);
+    background: linear-gradient(90deg, #ff3333 0%, #ffff33 17%, #33ff33 33%, #33ffff 50%, #3333ff 67%, #ff33ff 83%, #ff3333 100%);
+    position: relative; cursor: ew-resize;
+  }
+  .hue-marker {
+    position: absolute; top: -3px; bottom: -3px; width: 8px;
+    border: 2px solid #fff; border-radius: 3px; transform: translateX(-50%);
+    box-shadow: 0 0 8px rgba(0,0,0,0.9); pointer-events: none;
+  }
+
+  /* ===== PRESETS ===== */
+  .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .preset-card {
+    background: var(--bg-well); border: 1px solid var(--border-hair);
+    border-radius: 8px; padding: 12px 10px; cursor: pointer;
+    position: relative; overflow: hidden; transition: all 0.14s ease;
+  }
+  .preset-card:hover { border-color: var(--border-bright); }
+  .preset-card.active { border-color: var(--accent-cyan); background: rgba(56,189,248,0.1); }
+  .preset-bar { position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .preset-name { font-size: 12.5px; font-weight: 800; color: var(--text-primary); }
+  .preset-tag { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+
+  .toast-stack {
+    position: fixed; top: 72px; right: 470px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 100; pointer-events: none;
+  }
+  .toast {
+    background: rgba(14, 20, 34, 0.96); border: 1px solid var(--border-bright);
+    border-left: 4px solid var(--accent-cyan); color: var(--text-primary);
+    padding: 9px 14px; border-radius: 6px; font-size: 12px; font-weight: 700;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.55);
+  }
+  .toast.warn { border-left-color: var(--accent-amber); }
+  .toast.err { border-left-color: var(--accent-rose); }
+
+  /* File timeline */
+  .file-timeline { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 140px; }
+  .timeline-track { flex: 1; height: 8px; background: var(--bg-well); border: 1px solid var(--border-hair); border-radius: 4px; overflow: hidden; cursor: pointer; }
+  .timeline-fill { height: 100%; width: 0%; background: var(--accent-cyan); }
+  .time-lbl { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); }
+
+  @media (max-width: 1040px) {
+    .workspace { grid-template-columns: 1fr; grid-template-rows: 1fr 48%; }
+    .workspace.rack-collapsed { grid-template-columns: 1fr; grid-template-rows: 1fr 0px; }
+    .rack { border-left: none; border-top: 1px solid var(--border-hair); }
+    .stage-col { grid-template-rows: 1fr 120px; }
+    .scope-body { grid-template-columns: 1fr 180px; }
+    .scope-wave-box { display: none; }
+    .toast-stack { right: 14px; }
+  }
+  @media (max-width: 640px) {
+    .telemetry, .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="9" r="4.5" stroke="#38bdf8" stroke-width="1.8"/>
+          <ellipse cx="12" cy="13" rx="9.5" ry="3.2" stroke="#c084fc" stroke-width="1.6"/>
+          <path d="M4 18.5 Q12 16 20 18.5" stroke="#a3e635" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <span class="brand-title">星湖ジェネレーター</span>
+        <span class="brand-sub">3D 音楽連動パーティクル</span>
+      </div>
+    </div>
+
+    <div class="seg-group" id="sourceTabs" role="tablist">
+      <div class="seg-item active" data-source="synth">内蔵シンセ</div>
+      <div class="seg-item" data-source="youtube">YouTube</div>
+      <div class="seg-item" data-source="file">音声ファイル</div>
+      <div class="seg-item" data-source="mic">マイク/タブ</div>
+    </div>
+
+    <div class="transport-btn play-btn" id="btnPlay">
+      <svg id="iconPlay" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+      <span id="txtPlay">再生</span>
+    </div>
+
+    <div class="source-slot" id="sourceSlot"></div>
+
+    <div class="transport-btn" id="btnResetCam">視点リセット</div>
+    <div class="transport-btn" id="btnSnapshot">画像保存</div>
+    <div class="transport-btn active" id="btnToggleRack">パネル</div>
+
+    <div class="telemetry">
+      <div class="metric-chip">FPS <b id="telFps">60</b></div>
+      <div class="metric-chip">テンポ <b id="telBpm">100</b></div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace" id="workspace">
+    <section class="stage-col" id="stageCol">
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="glCanvas"></canvas>
+
+        <div class="stage-hud">
+          <div class="hud-badge">
+            <span class="led on-cyan" id="hudLed"></span>
+            <span id="hudMode">待機プレビュー中</span>
+          </div>
+          <div class="hud-badge">
+            <span class="led" id="beatLed"></span>
+            <span>ビート検出</span>
+          </div>
+        </div>
+
+        <div class="stage-hint">ドラッグ：視点回転 ／ ホイール：拡大・縮小 ／ Space：再生・停止</div>
+
+        <div class="yt-pip" id="ytPip">
+          <div class="yt-pip-head" id="ytPipHandle">
+            <span>YouTube 再生モニター</span>
+            <div style="display:flex;gap:12px;font-size:15px;">
+              <span id="ytMinBtn" style="cursor:pointer;">—</span>
+              <span id="ytCloseBtn" style="cursor:pointer;">×</span>
+            </div>
+          </div>
+          <div class="yt-frame-wrap"><div id="ytPlayerHost"></div></div>
+          <div class="yt-sync-note">
+            <span id="ytSyncLabel">テンポ連動中</span>
+            <div class="pill-btn violet sm" id="ytCaptureTabBtn">タブ音声を直接解析</div>
+          </div>
+        </div>
+
+        <div class="drop-overlay" id="dropOverlay">
+          <div class="drop-overlay-inner">
+            <div style="margin-bottom:6px;">ここに音声ファイルをドロップ</div>
+            <div style="font-size:13px;color:var(--text-secondary);">MP3 / WAV / OGG / M4A / FLAC 対応</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIGNAL MONITOR -->
+      <section class="scope-bar">
+        <div class="scope-head">
+          <div class="scope-title" id="btnToggleScope">
+            <span id="scopeArrow">▾</span> 音の大きさモニター
+            <span class="help-q" data-tip-title="音の大きさモニター" data-tip="音楽を5つの高さ（重低音〜高音）に分けてリアルタイム表示します。各レイヤーはこの音量を見てしきい値を超えたときだけ光ります。">?</span>
+          </div>
+        </div>
+        <div class="scope-body">
+          <div class="scope-box">
+            <span class="scope-label">周波数スペクトラム（左＝低音 ／ 右＝高音）</span>
+            <canvas id="specCanvas"></canvas>
+          </div>
+          <div class="scope-box scope-wave-box">
+            <span class="scope-label">音の波形</span>
+            <canvas id="waveCanvas"></canvas>
+          </div>
+          <div class="scope-box">
+            <div class="band-meters">
+              <div class="band-col"><div class="band-track"><div class="band-fill" id="barSub" style="background:var(--accent-rose);"></div></div><span class="band-name">重低</span></div>
+              <div class="band-col"><div class="band-track"><div class="band-fill" id="barBass" style="background:var(--accent-amber);"></div></div><span class="band-name">低音</span></div>
+              <div class="band-col"><div class="band-track"><div class="band-fill" id="barMid" style="background:var(--accent-lime);"></div></div><span class="band-name">中音</span></div>
+              <div class="band-col"><div class="band-track"><div class="band-fill" id="barHigh" style="background:var(--accent-cyan);"></div></div><span class="band-name">高音</span></div>
+              <div class="band-col"><div class="band-track"><div class="band-fill" id="barRms" style="background:var(--accent-violet);"></div></div><span class="band-name">全体</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- RIGHT INSPECTOR PANEL (100% JAPANESE + HELP TOOLTIPS) -->
+    <aside class="rack" id="rackPanel">
+      <div class="rack-tabs" id="rackTabs">
+        <div class="rack-tab active" data-tab="layers">レイヤー</div>
+        <div class="rack-tab" data-tab="lake">湖・空間</div>
+        <div class="rack-tab" data-tab="audio">音反応</div>
+        <div class="rack-tab" data-tab="preset">プリセット</div>
+      </div>
+
+      <div class="rack-scroll">
+        <!-- TAB 1: MULTI-LAYER FREQUENCY-GATED PARTICLES -->
+        <div class="rack-pane active" data-pane="layers">
+          <div class="module-card">
+            <div class="module-head">
+              <span class="module-title">パーティクルレイヤー一覧
+                <span class="help-q" data-tip-title="複数レイヤーの組み合わせ" data-tip="最大4種類のパーティクルを同時に重ねて表示できます。それぞれ別の音の高さ（重低音・低音・中音・高音など）に反応させて、曲に合わせて色々な光が重なり合う空間を作れます。">?</span>
+              </span>
+              <div class="pill-btn cyan sm" id="btnAddLayer">＋ 追加</div>
+            </div>
+            <div class="module-body">
+              <div class="layer-tabs" id="layerList"></div>
+            </div>
+          </div>
+
+          <div class="module-card" id="layerEditorCard">
+            <div class="module-head">
+              <span class="module-title" id="layerEditorTitle">選択レイヤーの編集</span>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <div class="pill-btn sm" id="btnToggleLayerOn">表示中</div>
+                <div class="pill-btn rose sm" id="btnDeleteLayer">削除</div>
+              </div>
+            </div>
+            <div class="module-body">
+              <!-- Band Selector -->
+              <div>
+                <div class="field-label">反応する音の高さ
+                  <span class="help-q" data-tip-title="反応する音の高さ" data-tip="このレイヤーがどの音域に反応するかを選びます。たとえば『重低音』はキック・バス、『中音』はボーカルやメロディ、『高音』はハイハットやシンバルに合います。『常時』を選ぶと音に関係なく静かに表示され続けます。">?</span>
+                </div>
+                <div class="chip-grid" id="layerBandGroup"></div>
+              </div>
+
+              <!-- Threshold with live meter -->
+              <div class="thresh-box">
+                <div class="thresh-head">
+                  <span style="display:flex;align-items:center;">出てくる音量（しきい値）
+                    <span class="help-q" data-tip-title="しきい値（スレッショルド）" data-tip="白い縦線の位置より今の音量バーが右に超えたときだけ、このレイヤーのパーティクルがふわっと浮かび上がります。右にするほど強い音だけに反応し、左にするほど小さな音でも反応します。">?</span>
+                  </span>
+                  <b id="layerThreshLbl">35%</b>
+                </div>
+                <div class="thresh-track" id="layerThreshTrack">
+                  <div class="thresh-meter" id="layerThreshMeter"></div>
+                  <div class="thresh-line" id="layerThreshLine"></div>
+                  <span class="thresh-tag" id="layerThreshTag">待機中</span>
+                </div>
+              </div>
+
+              <!-- Per-layer shape / layout / motion -->
+              <div>
+                <div class="field-label">粒の形
+                  <span class="help-q" data-tip-title="パーティクルの形" data-tip="1つひとつの光の粒の形を切り替えます。『光の丸』は柔らかく、『星型』はきらめき、『ひし形』や『リング』はシャープな印象になります。">?</span>
+                </div>
+                <div class="chip-grid cols-5" id="layerShapeGroup"></div>
+              </div>
+
+              <div>
+                <div class="field-label">配置の形
+                  <span class="help-q" data-tip-title="3D空間での配置" data-tip="湖の上にパーティクルをどう並べるか選びます。『星の輪』は湖を囲むリング、『ドーム』は夜空の天井、『銀河』は緩やかな渦、『光の波』は空に浮かぶカーテン状になります。">?</span>
+                </div>
+                <div class="chip-grid" id="layerLayoutGroup"></div>
+              </div>
+
+              <div>
+                <div class="field-label">動き方
+                  <span class="help-q" data-tip-title="パーティクルの動き" data-tip="音に反応したときの動き方を決めます。高速に振り回さず、『浮遊』『上昇』『落下（流星）』『放射（波紋）』『ゆったり旋回』から落ち着いた表現を選べます。">?</span>
+                </div>
+                <div class="chip-grid" id="layerMotionGroup"></div>
+              </div>
+
+              <!-- Per-layer Color Hue -->
+              <div class="fader-row">
+                <div class="fader-head">
+                  <span style="display:flex;align-items:center;">色相（カラー）
+                    <span class="help-q" data-tip-title="レイヤーの色" data-tip="虹のバーをドラッグして、このレイヤー単体の色を選べます。レイヤーごとに違う色を設定すると、音の高さごとに美しいグラデーションになります。">?</span>
+                  </span>
+                  <b id="layerHueLbl">195°</b>
+                </div>
+                <div class="hue-strip" id="layerHueStrip"><div class="hue-marker" id="layerHueMarker"></div></div>
+              </div>
+
+              <!-- Per-layer Knobs -->
+              <div class="knob-grid" id="layerKnobs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: LAKE & 3D SPACE -->
+        <div class="rack-pane" data-pane="lake">
+          <div class="module-card">
+            <div class="module-head">
+              <span class="module-title">星湖・夜空の演出
+                <span class="help-q" data-tip-title="星湖（3D背景）" data-tip="Music Stellar Lake のような静かな夜の湖、水面の波紋、夜空の星、浮かぶ月の明るさや揺らぎを調整します。">?</span>
+              </span>
+            </div>
+            <div class="module-body">
+              <div class="knob-grid" id="lakeKnobs"></div>
+            </div>
+          </div>
+          <div class="module-card">
+            <div class="module-head"><span class="module-title">表示オン・オフ</span></div>
+            <div class="module-body">
+              <div class="toggle-row">
+                <span class="toggle-label">水面の鏡面反射
+                  <span class="help-q" data-tip-title="水面の鏡面反射" data-tip="オンにすると、空に浮かぶパーティクル・月・波紋のリングが湖の水面に反転して映り込みます。">?</span>
+                </span>
+                <div class="toggle-sw on" id="togReflect"></div>
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-label">音の波紋リング
+                  <span class="help-q" data-tip-title="音の波紋リング" data-tip="湖の上に静かに浮かび、音の波形に合わせて柔らかく揺れる大きなリングを表示します。">?</span>
+                </span>
+                <div class="toggle-sw on" id="togRings"></div>
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-label">月と星空
+                  <span class="help-q" data-tip-title="月と星空" data-tip="湖の奥に浮かぶ満月と、頭上に広がる夜空の星を表示します。">?</span>
+                </span>
+                <div class="toggle-sw on" id="togMoon"></div>
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-label">カメラのゆっくり自動移動
+                  <span class="help-q" data-tip-title="カメラの自動移動" data-tip="オンにすると、湖の周りを非常にゆっくりとした速度で周回します。好きな角度に固定したいときはオフにしてください。">?</span>
+                </span>
+                <div class="toggle-sw" id="togOrbit"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: AUDIO REACTIVITY -->
+        <div class="rack-pane" data-pane="audio">
+          <div class="module-card">
+            <div class="module-head">
+              <span class="module-title">音への感度・なめらかさ
+                <span class="help-q" data-tip-title="音への反応調整" data-tip="曲の音量が小さくてパーティクルが出にくいときは『入力感度』を上げ、動きがカクつくときは『なめらかさ』を上げると落ち着いた動きになります。">?</span>
+              </span>
+            </div>
+            <div class="module-body">
+              <div class="knob-grid" id="audioKnobs"></div>
+            </div>
+          </div>
+          <div class="module-card">
+            <div class="module-head">
+              <span class="module-title">内蔵シンセ / テンポ設定
+                <span class="help-q" data-tip-title="内蔵シンセとテンポ" data-tip="音楽ファイルやYouTubeを用意しなくても、その場で音を鳴らしてテストできます。YouTube 再生中（タブ音声未キャプチャ時）はこのテンポでリズムを同期します。">?</span>
+              </span>
+            </div>
+            <div class="module-body">
+              <div class="chip-grid cols-2" id="synthPatternGroup"></div>
+              <div class="fader-row">
+                <div class="fader-head"><span>テンポ (BPM)</span><b id="bpmFaderLbl">100</b></div>
+                <div class="fader-track" id="bpmFader"><div class="fader-fill" id="bpmFaderFill"></div><div class="fader-thumb" id="bpmFaderThumb"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: PRESETS -->
+        <div class="rack-pane" data-pane="preset">
+          <div class="module-card">
+            <div class="module-head">
+              <span class="module-title">シーンプリセット
+                <span class="help-q" data-tip-title="シーンプリセット" data-tip="あらかじめ組み合わせたパーティクルレイヤー・色・湖の設定を一発で読み込みます。ここから自分好みに編集できます。">?</span>
+              </span>
+            </div>
+            <div class="module-body">
+              <div class="preset-grid" id="presetGrid"></div>
+            </div>
+          </div>
+          <div class="module-card">
+            <div class="module-head"><span class="module-title">設定の保存・読み込み</span></div>
+            <div class="module-body">
+              <div style="display:flex;gap:8px;">
+                <div class="pill-btn cyan" id="btnSaveUserPatch" style="flex:1;">この設定を保存</div>
+                <div class="pill-btn" id="btnLoadUserPatch" style="flex:1;">保存を呼び出す</div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <div class="pill-btn violet" id="btnCopyPatch" style="flex:1;">設定をコピー</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div class="tooltip-float" id="tooltipFloat"></div>
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. JAPANESE DEFINITIONS & HELP TEXT
+     ========================================================= */
+  const BAND_DEFS = [
+    { id: 'sub',    label: '重低音', color: '#fb7185' },
+    { id: 'bass',   label: '低音',   color: '#fbbf24' },
+    { id: 'mid',    label: '中音',   color: '#a3e635' },
+    { id: 'high',   label: '高音',   color: '#38bdf8' },
+    { id: 'rms',    label: '全体',   color: '#c084fc' },
+    { id: 'always', label: '常時',   color: '#e2e8f0' },
+  ];
+  const SHAPE_DEFS = [
+    { id: 0, label: '光の丸' },
+    { id: 1, label: '星型' },
+    { id: 2, label: 'ひし形' },
+    { id: 3, label: 'リング' },
+    { id: 4, label: '十字' },
+  ];
+  const LAYOUT_DEFS = [
+    { id: 'ring',   label: '星の輪' },
+    { id: 'galaxy', label: '銀河' },
+    { id: 'dome',   label: 'ドーム' },
+    { id: 'wave',   label: '光の波' },
+    { id: 'sphere', label: '球体' },
+    { id: 'column', label: '水柱' },
+  ];
+  const MOTION_DEFS = [
+    { id: 'float',  label: '浮遊' },
+    { id: 'rise',   label: '上昇' },
+    { id: 'fall',   label: '流星落下' },
+    { id: 'pulse',  label: '放射' },
+    { id: 'drift',  label: '緩やか旋回' },
+    { id: 'still',  label: '静止' },
+  ];
+
+  const MAX_LAYERS = 4;
+  const POINTS_PER_LAYER = 1200;
+
+  function makeLayer(over = {}) {
+    return Object.assign({
+      id: Math.random().toString(36).slice(2, 8),
+      name: 'レイヤー',
+      enabled: true,
+      band: 'mid',       // sub | bass | mid | high | rms | always
+      threshold: 0.30,   // 0..0.95
+      shape: 0,          // 0=circle,1=star,2=diamond,3=ring,4=cross
+      layout: 'ring',
+      motion: 'float',
+      hue: 196,
+      intensity: 1.15,   // 0.2..2.5
+      size: 1.8,         // 0.5..4.5
+      speed: 0.45,       // 0.0..1.5 (calm default!)
+      spread: 1.0,       // 0.4..1.8
+      height: 8.5,       // 1..20
+      softness: 1.0,     // 0.3..2.0
+    }, over);
+  }
+
+  const FACTORY_PRESETS = [
+    {
+      name: '静寂の星湖', tag: '定番 3レイヤー構成', grad: 'linear-gradient(90deg,#38bdf8,#c084fc)',
+      lake: { ripple: 0.75, reflect: 0.95, moonGlow: 1.25, starGlow: 1.05, ringAmp: 0.9, haze: 0.75 },
+      layers: [
+        makeLayer({ name: '重低音の波紋輪', band: 'sub',  threshold: 0.34, shape: 3, layout: 'ring',   motion: 'pulse', hue: 196, size: 2.3, intensity: 1.25, speed: 0.35, spread: 1.05, height: 3.5 }),
+        makeLayer({ name: '中音の光粒',     band: 'mid',  threshold: 0.26, shape: 0, layout: 'wave',   motion: 'rise',  hue: 268, size: 1.8, intensity: 1.15, speed: 0.42, spread: 1.15, height: 9.0 }),
+        makeLayer({ name: '高音の流れ星',   band: 'high', threshold: 0.28, shape: 1, layout: 'dome',   motion: 'fall',  hue: 48,  size: 2.2, intensity: 1.3,  speed: 0.55, spread: 1.25, height: 14.0 }),
+      ]
+    },
+    {
+      name: '月夜の流星群', tag: '月光と星型シャワー', grad: 'linear-gradient(90deg,#93c5fd,#fde047)',
+      lake: { ripple: 0.55, reflect: 1.1, moonGlow: 1.7, starGlow: 1.3, ringAmp: 0.55, haze: 0.65 },
+      layers: [
+        makeLayer({ name: '常時の星屑',     band: 'always', threshold: 0.0,  shape: 0, layout: 'dome',   motion: 'float', hue: 210, size: 1.3, intensity: 0.8,  speed: 0.2,  spread: 1.4,  height: 11.0 }),
+        makeLayer({ name: '低音の月光リング', band: 'bass',   threshold: 0.38, shape: 1, layout: 'ring',   motion: 'drift', hue: 46,  size: 2.4, intensity: 1.35, speed: 0.25, spread: 1.0,  height: 7.5 }),
+        makeLayer({ name: '高音の流星雨',   band: 'high',   threshold: 0.24, shape: 4, layout: 'sphere', motion: 'fall',  hue: 190, size: 2.5, intensity: 1.4,  speed: 0.72, spread: 1.3,  height: 15.0 }),
+      ]
+    },
+    {
+      name: 'オーロラの湖面', tag: 'ゆったり浮かぶ光', grad: 'linear-gradient(90deg,#34d399,#a855f7)',
+      lake: { ripple: 0.85, reflect: 1.05, moonGlow: 0.9, starGlow: 1.15, ringAmp: 0.8, haze: 0.95 },
+      layers: [
+        makeLayer({ name: '重低音の深緑波', band: 'sub',  threshold: 0.32, shape: 0, layout: 'wave',   motion: 'float', hue: 152, size: 2.9, intensity: 1.1,  speed: 0.3,  spread: 1.35, height: 8.0 }),
+        makeLayer({ name: '中音の紫のヴェール', band: 'mid',  threshold: 0.22, shape: 2, layout: 'column', motion: 'rise',  hue: 282, size: 2.0, intensity: 1.2,  speed: 0.38, spread: 1.1,  height: 10.5 }),
+        makeLayer({ name: '高音の氷のきらめき', band: 'high', threshold: 0.30, shape: 4, layout: 'ring',   motion: 'float', hue: 185, size: 2.1, intensity: 1.25, speed: 0.25, spread: 1.25, height: 12.5 }),
+      ]
+    },
+    {
+      name: '夕暮れの桜湖', tag: 'ピンクと藍の幻想', grad: 'linear-gradient(90deg,#f472b6,#6366f1)',
+      lake: { ripple: 0.65, reflect: 1.0, moonGlow: 1.4, starGlow: 1.0, ringAmp: 0.7, haze: 0.85 },
+      layers: [
+        makeLayer({ name: '低音の藍リング', band: 'bass', threshold: 0.30, shape: 3, layout: 'ring',   motion: 'pulse', hue: 230, size: 2.2, intensity: 1.15, speed: 0.28, spread: 1.1,  height: 4.5 }),
+        makeLayer({ name: '中音の桜の舞い', band: 'mid',  threshold: 0.20, shape: 2, layout: 'sphere', motion: 'fall',  hue: 332, size: 2.4, intensity: 1.3,  speed: 0.36, spread: 1.35, height: 12.0 }),
+        makeLayer({ name: '全体の淡い霧粒', band: 'rms',  threshold: 0.22, shape: 0, layout: 'galaxy', motion: 'drift', hue: 300, size: 1.9, intensity: 0.95, speed: 0.18, spread: 1.15, height: 8.5 }),
+      ]
+    },
+  ];
+
+  const state = {
+    source: 'synth',
+    playing: false,
+    bpm: 100,
+    synthPattern: 'ambient',
+    activePresetIdx: 0,
+    selectedLayerIdx: 0,
+    layers: [],
+    lake: { ripple: 0.75, reflect: 0.95, moonGlow: 1.25, starGlow: 1.05, ringAmp: 0.9, haze: 0.75 },
+    audio: { gain: 1.35, smooth: 0.78, beatSens: 1.15 },
+    showReflect: true,
+    showRings: true,
+    showMoon: true,
+    autoOrbit: false, // NO frantic default spinning!
+    youtubeId: '',
+    youtubeTabCaptured: false,
+    audioFileName: '',
+    rackOpen: true,
+    scopeOpen: true,
+  };
+
+  const audioVals = { sub: 0, bass: 0, mid: 0, high: 0, rms: 0, always: 1, beat: 0 };
+  const layerGateSmooth = [0, 0, 0, 0];
+  const clamp = (v, min, max) => v < min ? min : (v > max ? max : v);
+
+  function showToast(msg, type = 'info') {
+    const stack = document.getElementById('toastStack');
+    const el = document.createElement('div');
+    el.className = 'toast' + (type === 'warn' ? ' warn' : type === 'err' ? ' err' : '');
+    el.textContent = msg;
+    stack.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2600);
+  }
+
+  /* =========================================================
+     2. TOOLTIP SYSTEM (? HOVER EXPLANATIONS)
+     ========================================================= */
+  const tipEl = document.getElementById('tooltipFloat');
+  function attachHelpListeners() {
+    document.addEventListener('pointerover', (e) => {
+      const q = e.target.closest('.help-q');
+      if (!q) return;
+      const title = q.dataset.tipTitle || '';
+      const text = q.dataset.tip || '';
+      if (!text) return;
+      tipEl.innerHTML = (title ? `<b>${title}</b>` : '') + text;
+      tipEl.style.display = 'block';
+      positionTooltip(q);
+    });
+    document.addEventListener('pointerout', (e) => {
+      if (e.target.closest('.help-q')) tipEl.style.display = 'none';
+    });
+  }
+  function positionTooltip(anchor) {
+    const r = anchor.getBoundingClientRect();
+    const tw = tipEl.offsetWidth || 260;
+    const th = tipEl.offsetHeight || 80;
+    let left = r.left - tw + 20;
+    if (left < 10) left = r.right + 8;
+    if (left + tw > window.innerWidth - 10) left = window.innerWidth - tw - 10;
+    let top = r.bottom + 8;
+    if (top + th > window.innerHeight - 10) top = r.top - th - 8;
+    tipEl.style.left = Math.max(10, left) + 'px';
+    tipEl.style.top = Math.max(10, top) + 'px';
+  }
+  attachHelpListeners();
+
+  /* =========================================================
+     3. THREE.JS 3D SCENE (SERENE STELLAR LAKE + MULTI-LAYERS)
+     ========================================================= */
+  const glCanvas = document.getElementById('glCanvas');
+  const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x050914, 0.01);
+
+  const camera = new THREE.PerspectiveCamera(54, 1, 0.2, 420);
+  const camOrbit = { theta: 0.28, phi: 1.37, radius: 34, targetTheta: 0.28, targetPhi: 1.37, targetRadius: 34 };
+
+  // Starfield Sky Dome
+  const starCount = 2600;
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(starCount * 3);
+  const starSeed = new Float32Array(starCount);
+  const starSize = new Float32Array(starCount);
+  for (let i = 0; i < starCount; i++) {
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(Math.pow(Math.random(), 0.72));
+    const r = 135 + Math.random() * 55;
+    starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    starPos[i * 3 + 1] = Math.abs(r * Math.cos(phi)) + 4.0;
+    starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    starSeed[i] = Math.random() * Math.PI * 2;
+    starSize[i] = 0.7 + Math.pow(Math.random(), 3) * 3.4;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  starGeo.setAttribute('aSeed', new THREE.BufferAttribute(starSeed, 1));
+  starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+  const starMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uGlow: { value: 1.05 } },
+    vertexShader: `
+      attribute float aSeed; attribute float aSize;
+      uniform float uTime; uniform float uGlow; varying float vAlpha;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float tw = 0.62 + 0.38 * sin(uTime * 0.9 + aSeed * 6.0);
+        vAlpha = tw * uGlow;
+        gl_PointSize = aSize * (240.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        gl_FragColor = vec4(0.88, 0.93, 1.0, pow(1.0 - d * 2.0, 2.2) * vAlpha);
+      }
+    `
+  });
+  const starField = new THREE.Points(starGeo, starMat);
+  scene.add(starField);
+
+  // Moon & Halo
+  const moonGroup = new THREE.Group();
+  const moonGeo = new THREE.CircleGeometry(13, 64);
+  const moonMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uGlow: { value: 1.25 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      uniform float uGlow; varying vec2 vUv;
+      void main() {
+        float d = length((vUv - 0.5) * 2.0);
+        float disc = smoothstep(0.45, 0.41, d);
+        float halo = exp(-d * 2.7) * 0.55;
+        vec3 c = mix(vec3(0.75, 0.87, 1.0), vec3(1.0, 0.99, 0.95), disc);
+        gl_FragColor = vec4(c * (disc + halo) * uGlow, clamp(disc + halo * 0.85, 0.0, 1.0));
+      }
+    `
+  });
+  const moonMesh = new THREE.Mesh(moonGeo, moonMat);
+  moonMesh.position.set(0, 24, -108);
+  moonGroup.add(moonMesh);
+  const moonRef = new THREE.Mesh(moonGeo, moonMat);
+  moonRef.position.set(0, -24, -108);
+  moonRef.scale.set(1.12, 0.9, 1);
+  moonGroup.add(moonRef);
+  scene.add(moonGroup);
+
+  // Lake Water Shader
+  const lakeGeo = new THREE.PlaneGeometry(280, 280, 96, 96);
+  lakeGeo.rotateX(-Math.PI / 2);
+  const lakeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: { value: 0 }, uBass: { value: 0 }, uRipple: { value: 0.75 }, uReflect: { value: 0.95 },
+      uCol: { value: new THREE.Color('#38bdf8') },
+    },
+    vertexShader: `
+      uniform float uTime; uniform float uBass; uniform float uRipple;
+      varying vec3 vWorld; varying float vWave;
+      void main() {
+        vec3 p = position;
+        float dist = length(p.xz);
+        float ring = sin(dist * 0.55 - uTime * 1.65) * exp(-dist * 0.022) * (0.18 + uBass * 0.55) * uRipple;
+        float micro = sin(p.x * 0.28 + uTime * 0.65) * cos(p.z * 0.28 - uTime * 0.55) * 0.09 * uRipple;
+        p.y += ring + micro;
+        vWave = ring + micro;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime; uniform float uBass; uniform float uReflect; uniform vec3 uCol;
+      varying vec3 vWorld; varying float vWave;
+      void main() {
+        float dist = length(vWorld.xz);
+        float fresnel = smoothstep(0.0, 115.0, dist);
+        float rings = pow(0.5 + 0.5 * sin(dist * 0.72 - uTime * 1.65), 14.0) * exp(-dist * 0.024) * (0.22 + uBass * 0.65);
+        float pathX = abs(vWorld.x + sin(vWorld.z * 0.1 + uTime * 0.7) * (2.2 + vWave * 2.5));
+        float moonPath = smoothstep(21.0, 0.0, pathX) * smoothstep(5.0, -90.0, vWorld.z) * (0.26 + 0.12 * sin(vWorld.z * 0.9 + uTime * 1.4));
+        vec3 col = vec3(0.015, 0.028, 0.062) + uCol * (rings * 0.75 + 0.07 * fresnel) * uReflect + vec3(0.78, 0.9, 1.0) * moonPath * uReflect;
+        gl_FragColor = vec4(col, clamp(0.7 - fresnel * 0.24 + rings * 0.2, 0.25, 0.85));
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(lakeGeo, lakeMat));
+
+  // Calm Audio Wave Rings on Lake
+  const ringGroup = new THREE.Group();
+  const waveRings = [
+    { baseR: 12, y: 1.5, pts: 128, col: '#38bdf8' },
+    { baseR: 20, y: 3.6, pts: 128, col: '#c084fc' },
+  ].map((cfg) => {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array((cfg.pts + 1) * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.LineBasicMaterial({ color: cfg.col, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending });
+    const line = new THREE.Line(geo, mat);
+    const refMat = mat.clone(); refMat.opacity = 0.28;
+    const refLine = new THREE.Line(geo, refMat); refLine.scale.y = -1;
+    ringGroup.add(line); ringGroup.add(refLine);
+    return { cfg, geo, pos, mat, refMat };
+  });
+  scene.add(ringGroup);
+
+  // --- MULTI-LAYER GPU PARTICLE SYSTEM (4 SLOTS WITH SHAPE SHADER) ---
+  function createLayerShader(isReflection) {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color('#38bdf8') },
+        uSize: { value: 2.0 },
+        uShape: { value: 0 }, // 0:circle 1:star 2:diamond 3:ring 4:cross
+        uGateAlpha: { value: 0.0 },
+        uIntensity: { value: 1.15 },
+        uReflect: { value: isReflection ? 0.42 : 1.0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: `
+        attribute float aSeed;
+        attribute float aScale;
+        uniform float uSize;
+        uniform float uTime;
+        varying float vTwinkle;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vTwinkle = 0.72 + 0.28 * sin(uTime * 1.8 + aSeed * 18.0);
+          gl_PointSize = clamp(uSize * aScale * (180.0 / max(1.0, -mv.z)), 1.5, 48.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uShape;
+        uniform float uGateAlpha;
+        uniform float uIntensity;
+        uniform float uReflect;
+        varying float vTwinkle;
+        void main() {
+          vec2 p = (gl_PointCoord - 0.5) * 2.0;
+          float d = length(p);
+          float alphaShape = 0.0;
+          if (uShape < 0.5) {
+            // 光の丸
+            alphaShape = pow(max(0.0, 1.0 - d), 2.1);
+          } else if (uShape < 1.5) {
+            // 星型
+            float ang = atan(p.y, p.x);
+            float spikes = 0.45 + 0.55 * pow(abs(cos(ang * 2.0)), 2.2);
+            alphaShape = smoothstep(spikes * 0.92, 0.05, d);
+          } else if (uShape < 2.5) {
+            // ひし形
+            float md = abs(p.x) + abs(p.y);
+            alphaShape = smoothstep(0.95, 0.12, md);
+          } else if (uShape < 3.5) {
+            // リング
+            alphaShape = exp(-pow((d - 0.62) * 5.2, 2.0));
+          } else {
+            // 十字
+            float ax = smoothstep(0.26, 0.02, abs(p.x)) * smoothstep(1.0, 0.1, abs(p.y));
+            float ay = smoothstep(0.26, 0.02, abs(p.y)) * smoothstep(1.0, 0.1, abs(p.x));
+            alphaShape = max(ax, ay);
+          }
+          if (alphaShape < 0.01) discard;
+          vec3 col = mix(uColor, vec3(1.0), smoothstep(0.7, 1.0, alphaShape) * 0.45);
+          gl_FragColor = vec4(col * uIntensity, alphaShape * vTwinkle * uGateAlpha * uReflect);
+        }
+      `
+    });
+  }
+
+  const gpuLayers = [];
+  for (let i = 0; i < MAX_LAYERS; i++) {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(POINTS_PER_LAYER * 3);
+    const base = new Float32Array(POINTS_PER_LAYER * 3);
+    const seed = new Float32Array(POINTS_PER_LAYER);
+    const scale = new Float32Array(POINTS_PER_LAYER);
+    for (let j = 0; j < POINTS_PER_LAYER; j++) {
+      seed[j] = Math.random();
+      scale[j] = 0.55 + Math.pow(Math.random(), 2) * 1.15;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+    geo.setAttribute('aScale', new THREE.BufferAttribute(scale, 1));
+
+    const mat = createLayerShader(false);
+    const refMat = createLayerShader(true);
+    const pts = new THREE.Points(geo, mat);
+    const refPts = new THREE.Points(geo, refMat);
+    refPts.scale.y = -1;
+    scene.add(pts); scene.add(refPts);
+    gpuLayers.push({ geo, pos, base, seed, scale, mat, refMat, pts, refPts });
+  }
+
+  function rebuildLayerLayout(slotIdx) {
+    const layer = state.layers[slotIdx];
+    const g = gpuLayers[slotIdx];
+    if (!layer || !g) return;
+    const lay = layer.layout;
+    for (let i = 0; i < POINTS_PER_LAYER; i++) {
+      const u = i / POINTS_PER_LAYER;
+      let x = 0, y = 0, z = 0;
+      if (lay === 'ring') {
+        const a = u * Math.PI * 2 * 2 + (Math.random() - 0.5) * 0.16;
+        const r = 13.5 + (Math.random() - 0.5) * 3.8;
+        x = Math.cos(a) * r; z = Math.sin(a) * r; y = (Math.random() - 0.5) * 2.4;
+      } else if (lay === 'galaxy') {
+        const arm = i % 3;
+        const r = Math.pow(Math.random(), 0.78) * 24;
+        const a = r * 0.22 + (arm * Math.PI * 2 / 3) + (Math.random() - 0.5) * 0.7;
+        x = Math.cos(a) * r; z = Math.sin(a) * r; y = (Math.random() - 0.5) * 2.2;
+      } else if (lay === 'dome') {
+        const a = Math.random() * Math.PI * 2;
+        const phi = Math.acos(Math.random());
+        const r = 22 + (Math.random() - 0.5) * 6;
+        x = r * Math.sin(phi) * Math.cos(a);
+        z = r * Math.sin(phi) * Math.sin(a);
+        y = r * Math.cos(phi) - 6;
+      } else if (lay === 'wave') {
+        x = (Math.random() - 0.5) * 52;
+        z = (Math.random() - 0.5) * 36;
+        y = Math.sin(x * 0.15) * 2.8 + Math.cos(z * 0.17) * 2.0;
+      } else if (lay === 'column') {
+        const a = Math.random() * Math.PI * 2;
+        const r = 5 + Math.pow(Math.random(), 0.75) * 12;
+        x = Math.cos(a) * r; z = Math.sin(a) * r; y = (Math.random() - 0.5) * 22;
+      } else { // sphere
+        const a = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const r = 6 + Math.pow(Math.random(), 0.65) * 16;
+        x = r * Math.sin(phi) * Math.cos(a);
+        z = r * Math.sin(phi) * Math.sin(a);
+        y = r * Math.cos(phi);
+      }
+      g.base[i * 3] = x; g.base[i * 3 + 1] = y; g.base[i * 3 + 2] = z;
+      g.pos[i * 3] = x;  g.pos[i * 3 + 1] = y;  g.pos[i * 3 + 2] = z;
+    }
+    g.geo.attributes.position.needsUpdate = true;
+  }
+
+  /* =========================================================
+     4. AUDIO ENGINE (SYNTH / YOUTUBE / FILE / MIC / TAB)
+     ========================================================= */
+  let audioCtx = null, analyser = null, freqData = null, timeData = null, masterGain = null;
+  let synthTimer = null, synthStep = 0;
+  const fileAudio = new Audio(); fileAudio.crossOrigin = 'anonymous';
+  let fileSourceNode = null, fileObjectUrl = null, streamMedia = null, streamSourceNode = null;
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = state.audio.smooth;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      timeData = new Uint8Array(analyser.fftSize);
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.38;
+      masterGain.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+
+  function triggerSynthStep() {
+    if (!audioCtx || audioCtx.state !== 'running') return;
+    const t = audioCtx.currentTime, step = synthStep % 16, pat = state.synthPattern;
+    const kick = pat === 'ambient' ? [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0] : [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0];
+    if (kick[step]) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(125, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.18);
+      g.gain.setValueAtTime(0.85, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + 0.4);
+    }
+    const notes = pat === 'ambient' ? [130.8, 164.8, 196, 246.9, 261.6] : [110, 130.8, 164.8, 196, 220, 261.6];
+    if (pat === 'ambient' ? (step % 4 === 0) : (step % 2 === 1)) {
+      const o = audioCtx.createOscillator(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+      o.type = pat === 'ambient' ? 'triangle' : 'sawtooth';
+      o.frequency.setValueAtTime(notes[(step + Math.floor(synthStep / 16)) % notes.length], t);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(pat === 'ambient' ? 760 : 1200, t);
+      const dur = pat === 'ambient' ? 1.25 : 0.22;
+      g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(f); f.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.04);
+    }
+    const hat = pat === 'ambient' ? [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0] : [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0];
+    if (hat[step]) {
+      const sz = Math.floor(audioCtx.sampleRate * 0.05), buf = audioCtx.createBuffer(1, sz, audioCtx.sampleRate);
+      const d = buf.getChannelData(0); for (let i = 0; i < sz; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / sz);
+      const n = audioCtx.createBufferSource(); n.buffer = buf;
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6200;
+      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      n.connect(hp); hp.connect(g); g.connect(masterGain); n.start(t);
+    }
+    synthStep++;
+  }
+
+  function startSynthLoop() { stopSynthLoop(); ensureAudioCtx(); triggerSynthStep(); synthTimer = setInterval(triggerSynthStep, (60 / state.bpm / 4) * 1000); }
+  function stopSynthLoop() { if (synthTimer) { clearInterval(synthTimer); synthTimer = null; } }
+  function stopAllSources() {
+    stopSynthLoop();
+    try { fileAudio.pause(); } catch {}
+    if (streamMedia) { streamMedia.getTracks().forEach(t => t.stop()); streamMedia = null; }
+    if (streamSourceNode) { try { streamSourceNode.disconnect(); } catch {} streamSourceNode = null; }
+    state.youtubeTabCaptured = false; state.playing = false; updateTransportUI();
+  }
+
+  async function startStreamCapture(mode = 'mic') {
+    ensureAudioCtx();
+    try {
+      if (streamMedia) { streamMedia.getTracks().forEach(t => t.stop()); streamMedia = null; }
+      if (mode === 'tab') {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { showToast('このブラウザではタブ音声キャプチャ非対応です', 'warn'); return; }
+        streamMedia = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        if (!streamMedia.getAudioTracks().length) { streamMedia.getTracks().forEach(t => t.stop()); streamMedia = null; showToast('共有画面で「音声を共有」をオンにしてください', 'warn'); return; }
+        state.youtubeTabCaptured = true;
+        document.getElementById('ytSyncLabel').textContent = '実音声を解析中';
+        showToast('タブ音声の解析を開始しました');
+      } else {
+        streamMedia = await navigator.mediaDevices.getUserMedia({ audio: true });
+        showToast('マイク入力に接続しました');
+      }
+      if (streamSourceNode) try { streamSourceNode.disconnect(); } catch {}
+      streamSourceNode = audioCtx.createMediaStreamSource(streamMedia);
+      streamSourceNode.connect(analyser);
+      state.playing = true; updateTransportUI();
+    } catch { showToast('音声の取得がキャンセルされました', 'warn'); }
+  }
+
+  function openAudioFilePicker() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*';
+    inp.onchange = () => { if (inp.files && inp.files[0]) loadAudioFile(inp.files[0]); };
+    inp.click();
+  }
+  function loadAudioFile(file) {
+    ensureAudioCtx();
+    if (fileObjectUrl) URL.revokeObjectURL(fileObjectUrl);
+    fileObjectUrl = URL.createObjectURL(file); fileAudio.src = fileObjectUrl;
+    if (!fileSourceNode) { fileSourceNode = audioCtx.createMediaElementSource(fileAudio); fileSourceNode.connect(analyser); analyser.connect(audioCtx.destination); }
+    state.audioFileName = file.name.slice(0, 20);
+    setSource('file', false);
+    fileAudio.play().then(() => { state.playing = true; updateTransportUI(); showToast('読み込み完了: ' + state.audioFileName); })
+      .catch(() => showToast('再生ボタンを押してください', 'warn'));
+    renderSourceSlot();
+  }
+
+  // YouTube
+  let ytPlayer = null, ytApiReady = false, ytApiLoading = false;
+  function extractYouTubeId(raw) {
+    if (!raw) return null;
+    const str = raw.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(str)) return str;
+    const m = str.match(/(?:youtube\.com\/(?:watch\?.*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  function loadYouTubeApi(cb) {
+    if (ytApiReady && window.YT && window.YT.Player) { cb(); return; }
+    if (!ytApiLoading) {
+      ytApiLoading = true;
+      const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag);
+      window.onYouTubeIframeAPIReady = () => { ytApiReady = true; cb(); };
+    } else {
+      const iv = setInterval(() => { if (window.YT && window.YT.Player) { clearInterval(iv); ytApiReady = true; cb(); } }, 200);
+    }
+  }
+  function loadYouTubeUrl(raw) {
+    const id = extractYouTubeId(raw);
+    if (!id) { showToast('YouTubeのURLまたはIDが正しくありません', 'err'); return; }
+    state.youtubeId = id;
+    document.getElementById('ytPip').classList.add('visible');
+    showToast('YouTubeを読み込み中...');
+    loadYouTubeApi(() => {
+      if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') { ytPlayer.loadVideoById(id); state.playing = true; updateTransportUI(); return; }
+      ytPlayer = new YT.Player('ytPlayerHost', {
+        videoId: id, playerVars: { autoplay: 1, controls: 1, modestbranding: 1, rel: 0, playsinline: 1 },
+        events: {
+          onReady: (e) => { try { e.target.playVideo(); } catch {} state.playing = true; updateTransportUI(); },
+          onStateChange: (e) => { if (e.data === 1) { state.playing = true; updateTransportUI(); } else if (e.data === 2 || e.data === 0) { state.playing = false; updateTransportUI(); } },
+          onError: () => showToast('この動画は埋め込み再生が制限されています', 'warn')
+        }
+      });
+    });
+  }
+
+  /* =========================================================
+     5. AUDIO ANALYSIS + SCENE UPDATE
+     ========================================================= */
+  const beatHist = new Float32Array(42);
+  let beatIdx = 0, lastBeat = 0, beatPulse = 0;
+  const fakeSpec = new Uint8Array(256);
+
+  function updateAudio(dt, nowSec) {
+    const gain = state.audio.gain;
+    const realFft = analyser && freqData && (
+      (state.source === 'synth' && state.playing) ||
+      (state.source === 'file' && state.playing) ||
+      (state.source === 'mic' && streamMedia) ||
+      (state.source === 'youtube' && state.youtubeTabCaptured)
+    );
+    if (realFft) {
+      analyser.smoothingTimeConstant = state.audio.smooth;
+      analyser.getByteFrequencyData(freqData);
+      analyser.getByteTimeDomainData(timeData);
+      const n = freqData.length;
+      const avg = (a, b) => {
+        let s = 0, ia = Math.floor(a * n), ib = Math.max(ia + 1, Math.floor(b * n));
+        for (let i = ia; i < ib; i++) s += freqData[i];
+        return (s / ((ib - ia) * 255)) * gain;
+      };
+      audioVals.sub  = clamp(avg(0.00, 0.045), 0, 1);
+      audioVals.bass = clamp(avg(0.045, 0.14), 0, 1);
+      audioVals.mid  = clamp(avg(0.14, 0.42), 0, 1);
+      audioVals.high = clamp(avg(0.42, 0.88), 0, 1);
+      audioVals.rms  = clamp((audioVals.sub + audioVals.bass + audioVals.mid + audioVals.high) * 0.27, 0, 1);
+    } else {
+      // Gentle calm breathing preview (no frantic pumping!)
+      const active = state.source === 'youtube' && state.playing;
+      const bps = state.bpm / 60;
+      const pulse = Math.pow(0.5 + 0.5 * Math.sin(nowSec * bps * Math.PI * 2), 3);
+      const amp = active ? 0.65 * gain : 0.46;
+      audioVals.sub  = clamp((pulse * 0.72 + 0.18) * amp, 0, 1);
+      audioVals.bass = clamp((pulse * 0.58 + 0.24) * amp, 0, 1);
+      audioVals.mid  = clamp((0.35 + 0.35 * Math.sin(nowSec * 1.1 + 0.8)) * amp, 0, 1);
+      audioVals.high = clamp((0.28 + 0.42 * Math.pow(0.5 + 0.5 * Math.sin(nowSec * 1.9 + 2.0), 2)) * amp, 0, 1);
+      audioVals.rms  = clamp((audioVals.sub + audioVals.bass + audioVals.mid + audioVals.high) * 0.26, 0, 1);
+      for (let i = 0; i < fakeSpec.length; i++) {
+        const f = i / fakeSpec.length;
+        const b = f < 0.08 ? audioVals.sub : f < 0.2 ? audioVals.bass : f < 0.5 ? audioVals.mid : audioVals.high;
+        fakeSpec[i] = clamp(Math.floor(b * (0.65 + 0.35 * Math.sin(i * 0.28 + nowSec * 2.5)) * 255), 0, 255);
+      }
+    }
+
+    const energy = audioVals.sub * 0.6 + audioVals.bass * 0.4;
+    let avgH = 0; for (let i = 0; i < beatHist.length; i++) avgH += beatHist[i]; avgH /= beatHist.length;
+    beatHist[beatIdx] = energy; beatIdx = (beatIdx + 1) % beatHist.length;
+    const thresh = Math.max(0.18, avgH * (1.55 - (state.audio.beatSens - 0.5) * 0.4));
+    if (energy > thresh && nowSec - lastBeat > 0.28) { lastBeat = nowSec; beatPulse = 1; }
+    beatPulse *= Math.pow(0.04, dt);
+    audioVals.beat = clamp(beatPulse, 0, 1);
+  }
+
+  let simTime = 0;
+  function updateScene(dt) {
+    simTime += dt;
+    scene.fog.density = 0.004 + state.lake.haze * 0.008;
+
+    // Ultra-calm optional camera drift (default OFF!)
+    if (state.autoOrbit && !orbitDragging) camOrbit.targetTheta += dt * 0.045;
+    camOrbit.theta  += (camOrbit.targetTheta - camOrbit.theta) * 0.08;
+    camOrbit.phi    += (camOrbit.targetPhi - camOrbit.phi) * 0.08;
+    camOrbit.radius += (camOrbit.targetRadius - camOrbit.radius) * 0.08;
+
+    camera.position.x = camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta);
+    camera.position.y = Math.max(1.8, camOrbit.radius * Math.cos(camOrbit.phi) + 4.5);
+    camera.position.z = camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta);
+    camera.lookAt(0, 6.2, 0);
+
+    // Stars & Moon
+    moonGroup.visible = state.showMoon;
+    moonMat.uniforms.uGlow.value = state.lake.moonGlow;
+    starField.visible = state.showMoon;
+    starField.rotation.y = simTime * 0.005; // serene drift
+    starMat.uniforms.uTime.value = simTime;
+    starMat.uniforms.uGlow.value = state.lake.starGlow;
+
+    // Lake
+    lakeMat.uniforms.uTime.value = simTime;
+    lakeMat.uniforms.uBass.value = audioVals.bass;
+    lakeMat.uniforms.uRipple.value = state.lake.ripple;
+    lakeMat.uniforms.uReflect.value = state.showReflect ? state.lake.reflect : 0.1;
+
+    // Wave rings
+    ringGroup.visible = state.showRings;
+    if (state.showRings) {
+      const spec = (analyser && freqData && (state.playing || streamMedia)) ? freqData : fakeSpec;
+      waveRings.forEach((rw, idx) => {
+        rw.refMat.opacity = state.showReflect ? 0.28 * state.lake.reflect : 0;
+        const pos = rw.pos;
+        for (let i = 0; i <= rw.cfg.pts; i++) {
+          const t = i / rw.cfg.pts;
+          const a = t * Math.PI * 2 + simTime * (idx === 0 ? 0.03 : -0.02);
+          const sIdx = Math.floor(Math.abs(Math.sin(t * Math.PI)) * 75);
+          const amp = (spec[sIdx] / 255) * state.lake.ringAmp * 1.4;
+          const r = rw.cfg.baseR + amp * 1.6;
+          pos[i * 3] = Math.cos(a) * r;
+          pos[i * 3 + 1] = rw.cfg.y + Math.sin(a * 3 + simTime * 0.5) * (0.25 + amp * 0.8);
+          pos[i * 3 + 2] = Math.sin(a) * r;
+        }
+        rw.geo.attributes.position.needsUpdate = true;
+      });
+    }
+
+    // Update each of the multi-particle layers with threshold gating!
+    for (let s = 0; s < MAX_LAYERS; s++) {
+      const layer = state.layers[s];
+      const g = gpuLayers[s];
+      if (!layer || !layer.enabled) {
+        g.pts.visible = false; g.refPts.visible = false;
+        continue;
+      }
+
+      const bandVal = audioVals[layer.band] !== undefined ? audioVals[layer.band] : 0;
+      const active = layer.band === 'always' || bandVal >= layer.threshold;
+      const targetGate = layer.band === 'always'
+        ? 0.85
+        : (active ? clamp(0.45 + (bandVal - layer.threshold) / Math.max(0.12, 1 - layer.threshold) * 0.85, 0.45, 1.0) : 0.0);
+
+      // Smooth poetic fade-in & slow fade-out
+      const lerpRate = targetGate > layerGateSmooth[s] ? Math.min(1, dt * 6.0) : Math.min(1, dt * 2.2);
+      layerGateSmooth[s] += (targetGate - layerGateSmooth[s]) * lerpRate;
+
+      const vis = layerGateSmooth[s] > 0.015;
+      g.pts.visible = vis;
+      g.refPts.visible = vis && state.showReflect;
+      if (!vis) continue;
+
+      const col = new THREE.Color().setHSL((layer.hue % 360) / 360, 0.88, 0.64);
+      const t = simTime * layer.speed;
+      const motion = layer.motion;
+
+      for (let i = 0; i < POINTS_PER_LAYER; i++) {
+        const sd = g.seed[i];
+        let x = g.base[i * 3] * layer.spread;
+        let y = g.base[i * 3 + 1] * (0.7 + layer.spread * 0.3) + layer.height;
+        let z = g.base[i * 3 + 2] * layer.spread;
+
+        if (motion === 'float') {
+          x += Math.sin(t * 0.6 + sd * 12) * 1.1;
+          y += Math.cos(t * 0.7 + sd * 15) * 1.25;
+          z += Math.sin(t * 0.5 + sd * 9) * 1.1;
+        } else if (motion === 'rise') {
+          const cycle = (sd + t * 0.18) % 1;
+          y = 0.6 + cycle * (layer.height * 2.2);
+          x += Math.sin(t * 0.5 + sd * 10) * 0.8;
+        } else if (motion === 'fall') {
+          const cycle = 1 - ((sd + t * 0.24) % 1);
+          y = 0.5 + cycle * (layer.height * 1.85);
+          x += Math.sin(t * 0.3 + sd * 14) * 0.6;
+        } else if (motion === 'pulse') {
+          const expand = 1.0 + Math.sin(t * 1.4 - sd * 2.0) * 0.12 + bandVal * 0.35;
+          x *= expand; z *= expand;
+          y += Math.sin(t * 0.8 + sd * 8) * 0.6;
+        } else if (motion === 'drift') {
+          const a = t * 0.16; // gentle slow drift, never frantic!
+          const cs = Math.cos(a), sn = Math.sin(a);
+          const rx = x * cs - z * sn, rz = x * sn + z * cs;
+          x = rx; z = rz;
+        }
+        // 'still' keeps base coordinates untouched!
+
+        g.pos[i * 3] = x;
+        g.pos[i * 3 + 1] = Math.max(0.35, y);
+        g.pos[i * 3 + 2] = z;
+      }
+      g.geo.attributes.position.needsUpdate = true;
+
+      [g.mat, g.refMat].forEach((m, idx) => {
+        m.uniforms.uColor.value.copy(col);
+        m.uniforms.uSize.value = layer.size;
+        m.uniforms.uShape.value = layer.shape;
+        m.uniforms.uGateAlpha.value = layerGateSmooth[s];
+        m.uniforms.uIntensity.value = layer.intensity;
+        m.uniforms.uTime.value = simTime;
+        if (idx === 1) m.uniforms.uReflect.value = 0.42 * state.lake.reflect;
+      });
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  /* =========================================================
+     6. SCOPES
+     ========================================================= */
+  const specCanvas = document.getElementById('specCanvas'), sCtx = specCanvas.getContext('2d');
+  const waveCanvas = document.getElementById('waveCanvas'), wCtx = waveCanvas.getContext('2d');
+
+  function resizeAll() {
+    const wrap = document.getElementById('canvasWrap');
+    const w = Math.max(10, wrap.clientWidth), h = Math.max(10, wrap.clientHeight);
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const sb = specCanvas.parentElement;
+    specCanvas.width = Math.max(10, sb.clientWidth) * dpr; specCanvas.height = Math.max(10, sb.clientHeight) * dpr;
+    sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const wb = waveCanvas.parentElement;
+    if (wb.clientWidth > 0) { waveCanvas.width = Math.max(10, wb.clientWidth) * dpr; waveCanvas.height = Math.max(10, wb.clientHeight) * dpr; wCtx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  }
+  window.addEventListener('resize', resizeAll);
+
+  function renderScopes() {
+    const sw = specCanvas.clientWidth, sh = specCanvas.clientHeight;
+    if (sw > 10 && sh > 10) {
+      sCtx.clearRect(0, 0, sw, sh);
+      const data = (analyser && freqData && (state.playing || streamMedia)) ? freqData : fakeSpec;
+      const bars = 44, step = Math.max(1, Math.floor((data.length * 0.72) / bars)), bw = sw / bars;
+      for (let i = 0; i < bars; i++) {
+        const val = data[i * step] / 255;
+        const h = val * (sh - 20);
+        const hue = 195 + (i / bars) * 110;
+        sCtx.fillStyle = `hsla(${hue}, 88%, 62%, 0.88)`;
+        sCtx.fillRect(i * bw + 1, sh - h, Math.max(1, bw - 2.5), h);
+      }
+    }
+    const ww = waveCanvas.clientWidth, wh = waveCanvas.clientHeight;
+    if (ww > 10 && wh > 10) {
+      wCtx.clearRect(0, 0, ww, wh);
+      wCtx.strokeStyle = 'rgba(56, 189, 248, 0.9)'; wCtx.lineWidth = 1.8; wCtx.beginPath();
+      if (analyser && timeData && state.playing && state.source !== 'youtube') {
+        for (let i = 0; i < timeData.length; i += 2) {
+          const x = (i / timeData.length) * ww, y = ((timeData[i] / 255) - 0.5) * wh * 0.75 + wh * 0.56;
+          if (i === 0) wCtx.moveTo(x, y); else wCtx.lineTo(x, y);
+        }
+      } else {
+        for (let i = 0; i < 64; i++) {
+          const t = i / 63, x = t * ww, y = wh * 0.56 - Math.sin(t * Math.PI * 2 + simTime * 1.4) * wh * 0.22;
+          if (i === 0) wCtx.moveTo(x, y); else wCtx.lineTo(x, y);
+        }
+      }
+      wCtx.stroke();
+    }
+    document.getElementById('barSub').style.height  = Math.round(audioVals.sub * 100) + '%';
+    document.getElementById('barBass').style.height = Math.round(audioVals.bass * 100) + '%';
+    document.getElementById('barMid').style.height  = Math.round(audioVals.mid * 100) + '%';
+    document.getElementById('barHigh').style.height = Math.round(audioVals.high * 100) + '%';
+    document.getElementById('barRms').style.height  = Math.round(audioVals.rms * 100) + '%';
+    document.getElementById('beatLed').classList.toggle('on-rose', audioVals.beat > 0.35);
+  }
+
+  /* =========================================================
+     7. CUSTOM UI RENDERERS (ZERO NATIVE TAGS, 100% JAPANESE)
+     ========================================================= */
+  function polar(cx, cy, r, deg) { const rad = (deg - 90) * Math.PI / 180; return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }; }
+  function arcPath(cx, cy, r, sD, eD) {
+    if (Math.abs(eD - sD) < 0.01) return '';
+    const s = polar(cx, cy, r, sD), e = polar(cx, cy, r, eD);
+    return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 ${Math.abs(eD - sD) > 180 ? 1 : 0} ${eD > sD ? 1 : 0} ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
+  }
+
+  function makeKnob(container, opts) {
+    const { label, tip, min, max, step, color, get, set, fmt } = opts;
+    const cell = document.createElement('div'); cell.className = 'knob-cell';
+    const wrap = document.createElement('div'); wrap.className = 'knob-svg-wrap';
+    wrap.innerHTML = `
+      <svg viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="20" fill="#0d121f" stroke="#2c3750" stroke-width="1.8"/>
+        <path class="k-track" fill="none" stroke="#1f273c" stroke-width="4" stroke-linecap="round"/>
+        <path class="k-val" fill="none" stroke="${color || '#38bdf8'}" stroke-width="4" stroke-linecap="round"/>
+        <line class="k-needle" x1="32" y1="32" x2="32" y2="15" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    `;
+    const lblRow = document.createElement('div'); lblRow.className = 'knob-label-row';
+    lblRow.innerHTML = `${label}<span class="help-q" data-tip-title="${label}" data-tip="${tip}">?</span>`;
+    const valEl = document.createElement('div'); valEl.className = 'knob-val';
+    cell.appendChild(wrap); cell.appendChild(lblRow); cell.appendChild(valEl); container.appendChild(cell);
+
+    const track = wrap.querySelector('.k-track'), valP = wrap.querySelector('.k-val'), needle = wrap.querySelector('.k-needle');
+    track.setAttribute('d', arcPath(32, 32, 26, -135, 135));
+    const upd = () => {
+      const v = get(); const deg = -135 + clamp((v - min) / (max - min), 0, 1) * 270;
+      valP.setAttribute('d', arcPath(32, 32, 26, -135, deg));
+      needle.setAttribute('transform', `rotate(${deg} 32 32)`);
+      valEl.textContent = fmt ? fmt(v) : v.toFixed(2);
+    };
+    wrap.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); wrap.setPointerCapture(e.pointerId);
+      const sy = e.clientY, sv = get(), rg = max - min;
+      const mv = (ev) => { set(Math.round(clamp(sv + (sy - ev.clientY) / 130 * rg, min, max) / step) * step); upd(); };
+      const up = () => { wrap.removeEventListener('pointermove', mv); wrap.removeEventListener('pointerup', up); };
+      wrap.addEventListener('pointermove', mv); wrap.addEventListener('pointerup', up);
+    });
+    wrap.addEventListener('wheel', (e) => { e.preventDefault(); set(clamp(get() + (e.deltaY < 0 ? 1 : -1) * step * 2, min, max)); upd(); }, { passive: false });
+    upd();
+    return upd;
+  }
+
+  function renderChipRow(elId, items, getVal, onSelect) {
+    const el = document.getElementById(elId); el.innerHTML = '';
+    items.forEach(it => {
+      const chip = document.createElement('div');
+      chip.className = 'chip-opt' + (getVal() === it.id ? ' active' : '');
+      chip.textContent = it.label;
+      chip.addEventListener('click', () => {
+        onSelect(it.id);
+        [...el.children].forEach((c, idx) => c.classList.toggle('active', items[idx].id === it.id));
+      });
+      el.appendChild(chip);
+    });
+  }
+
+  // Layer List + Live Badges
+  const layerListRefs = [];
+  function renderLayerList() {
+    const list = document.getElementById('layerList'); list.innerHTML = ''; layerListRefs.length = 0;
+    state.layers.forEach((l, idx) => {
+      const bandObj = BAND_DEFS.find(b => b.id === l.band) || { label: l.band };
+      const item = document.createElement('div');
+      item.className = 'layer-item' + (idx === state.selectedLayerIdx ? ' selected' : '');
+      const col = `hsl(${l.hue}, 88%, 64%)`;
+      item.innerHTML = `
+        <div class="layer-swatch" style="background:${col};color:${col};opacity:${l.enabled ? 1 : 0.3}"></div>
+        <div class="layer-meta">
+          <div class="layer-name">${l.name}</div>
+          <div class="layer-sub">${bandObj.label} ／ しきい値 ${Math.round(l.threshold * 100)}% ／ ${SHAPE_DEFS[l.shape].label}</div>
+        </div>
+        <div class="layer-status">待機</div>
+      `;
+      item.addEventListener('click', () => { state.selectedLayerIdx = idx; renderLayerList(); renderLayerEditor(); });
+      list.appendChild(item);
+      layerListRefs.push({ statusEl: item.querySelector('.layer-status'), layer: l });
+    });
+  }
+
+  function renderLayerEditor() {
+    const l = state.layers[state.selectedLayerIdx];
+    if (!l) return;
+    document.getElementById('layerEditorTitle').textContent = `編集中：${l.name}`;
+    const togOn = document.getElementById('btnToggleLayerOn');
+    togOn.textContent = l.enabled ? '表示中' : '非表示';
+    togOn.className = 'pill-btn sm ' + (l.enabled ? 'lime' : '');
+
+    renderChipRow('layerBandGroup', BAND_DEFS, () => l.band, v => { l.band = v; renderLayerList(); });
+    renderChipRow('layerShapeGroup', SHAPE_DEFS, () => l.shape, v => { l.shape = v; renderLayerList(); });
+    renderChipRow('layerLayoutGroup', LAYOUT_DEFS, () => l.layout, v => { l.layout = v; rebuildLayerLayout(state.selectedLayerIdx); });
+    renderChipRow('layerMotionGroup', MOTION_DEFS, () => l.motion, v => { l.motion = v; });
+
+    document.getElementById('layerHueLbl').textContent = Math.round(l.hue) + '°';
+    document.getElementById('layerHueMarker').style.left = (l.hue / 360 * 100) + '%';
+    document.getElementById('layerThreshLbl').textContent = Math.round(l.threshold * 100) + '%';
+    document.getElementById('layerThreshLine').style.left = (l.threshold * 100) + '%';
+
+    const kBox = document.getElementById('layerKnobs'); kBox.innerHTML = '';
+    const col = `hsl(${l.hue}, 88%, 64%)`;
+    makeKnob(kBox, { label: '明るさ', tip: 'しきい値を超えたときの光の強さを調整します。', min: 0.2, max: 2.4, step: 0.05, color: col, get: () => l.intensity, set: v => l.intensity = v });
+    makeKnob(kBox, { label: '大きさ', tip: 'パーティクル1粒あたりのサイズを調整します。', min: 0.5, max: 4.5, step: 0.1, color: col, get: () => l.size, set: v => l.size = v, fmt: v => v.toFixed(1) });
+    makeKnob(kBox, { label: '速さ', tip: '動きの速さです。低くするほど落ち着いた印象になります。', min: 0.0, max: 1.5, step: 0.05, color: col, get: () => l.speed, set: v => l.speed = v });
+    makeKnob(kBox, { label: '広がり', tip: '湖の上での広がり具合（半径）を調整します。', min: 0.4, max: 1.8, step: 0.05, color: col, get: () => l.spread, set: v => l.spread = v, fmt: v => Math.round(v*100)+'%' });
+    makeKnob(kBox, { label: '高さ', tip: '湖面からの浮き上がりの高さを調整します。', min: 1.0, max: 20.0, step: 0.5, color: col, get: () => l.height, set: v => l.height = v, fmt: v => v.toFixed(1) });
+  }
+
+  // Bind Lake & Audio knobs once
+  function initGlobalKnobs() {
+    const lk = document.getElementById('lakeKnobs'); lk.innerHTML = '';
+    makeKnob(lk, { label: '波紋', tip: '音に合わせて湖面に広がる波紋の高さを調整します。', min: 0, max: 2.0, step: 0.05, color: '#38bdf8', get: () => state.lake.ripple, set: v => state.lake.ripple = v });
+    makeKnob(lk, { label: '反射の強さ', tip: 'パーティクルや月が湖面に映り込む濃さです。', min: 0, max: 1.5, step: 0.05, color: '#38bdf8', get: () => state.lake.reflect, set: v => state.lake.reflect = v, fmt: v => Math.round(v*100)+'%' });
+    makeKnob(lk, { label: '月の光', tip: '湖の奥に浮かぶ月の明るさを調整します。', min: 0, max: 2.0, step: 0.05, color: '#fbbf24', get: () => state.lake.moonGlow, set: v => state.lake.moonGlow = v });
+    makeKnob(lk, { label: '星の明るさ', tip: '夜空にきらめく星々の明るさです。', min: 0, max: 2.0, step: 0.05, color: '#a5b4fc', get: () => state.lake.starGlow, set: v => state.lake.starGlow = v });
+    makeKnob(lk, { label: '波紋リング', tip: '湖上に浮かぶ大きな線のリングの揺れ幅です。', min: 0, max: 2.0, step: 0.05, color: '#c084fc', get: () => state.lake.ringAmp, set: v => state.lake.ringAmp = v });
+    makeKnob(lk, { label: '霞み（霧）', tip: '遠くの水平線が夜空に溶け込む濃さです。', min: 0, max: 2.0, step: 0.05, color: '#94a3b8', get: () => state.lake.haze, set: v => state.lake.haze = v });
+
+    const ak = document.getElementById('audioKnobs'); ak.innerHTML = '';
+    makeKnob(ak, { label: '入力感度', tip: '音量の増幅率です。小さな曲で反応しにくいときに上げてください。', min: 0.2, max: 3.0, step: 0.05, color: '#a3e635', get: () => state.audio.gain, set: v => state.audio.gain = v });
+    makeKnob(ak, { label: 'なめらかさ', tip: '音量変化の滑らかさです。高いほど落ち着いた反応になります。', min: 0.1, max: 0.95, step: 0.02, color: '#a3e635', get: () => state.audio.smooth, set: v => state.audio.smooth = v, fmt: v => Math.round(v*100)+'%' });
+    makeKnob(ak, { label: 'ビート感度', tip: 'ビート検出ランプが反応するしやすさです。', min: 0.5, max: 2.0, step: 0.05, color: '#fbbf24', get: () => state.audio.beatSens, set: v => state.audio.beatSens = v });
+  }
+
+  function renderPresets() {
+    const grid = document.getElementById('presetGrid'); grid.innerHTML = '';
+    FACTORY_PRESETS.forEach((p, idx) => {
+      const card = document.createElement('div');
+      card.className = 'preset-card' + (state.activePresetIdx === idx ? ' active' : '');
+      card.innerHTML = `<div class="preset-bar" style="background:${p.grad}"></div><div class="preset-name">${p.name}</div><div class="preset-tag">${p.tag}</div>`;
+      card.addEventListener('click', () => applyPreset(idx));
+      grid.appendChild(card);
+    });
+  }
+
+  function applyPreset(idx) {
+    const p = FACTORY_PRESETS[idx]; if (!p) return;
+    state.activePresetIdx = idx;
+    state.lake = Object.assign({}, p.lake);
+    state.layers = p.layers.map(l => Object.assign({}, l));
+    state.selectedLayerIdx = 0;
+    for (let i = 0; i < MAX_LAYERS; i++) if (state.layers[i]) rebuildLayerLayout(i);
+    initGlobalKnobs(); renderLayerList(); renderLayerEditor(); renderPresets();
+    showToast(`プリセット「${p.name}」を読み込みました`);
+  }
+
+  function renderSourceSlot() {
+    const slot = document.getElementById('sourceSlot'); slot.innerHTML = '';
+    if (state.source === 'synth') {
+      const lbl = document.createElement('div'); lbl.className = 'metric-chip'; lbl.style.height = '38px';
+      lbl.innerHTML = `パターン：<b>${state.synthPattern === 'ambient' ? 'アンビエント' : 'ビート'}</b>`;
+      const btn = document.createElement('div'); btn.className = 'pill-btn'; btn.textContent = '切替';
+      btn.addEventListener('click', () => { state.synthPattern = state.synthPattern === 'ambient' ? 'techno' : 'ambient'; renderSourceSlot(); initPatternChips(); });
+      slot.appendChild(lbl); slot.appendChild(btn);
+    } else if (state.source === 'youtube') {
+      const wrap = document.createElement('div'); wrap.className = 'custom-input-wrap';
+      const ed = document.createElement('div'); ed.className = 'editable-url'; ed.contentEditable = 'true'; ed.spellcheck = false;
+      ed.dataset.placeholder = 'YouTube の URL を貼り付け...';
+      if (state.youtubeId) ed.textContent = `https://youtu.be/${state.youtubeId}`;
+      ed.addEventListener('paste', (e) => { e.preventDefault(); ed.textContent = (e.clipboardData || window.clipboardData).getData('text').replace(/[\r\n]+/g, '').trim(); });
+      ed.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadYouTubeUrl(ed.textContent); } });
+      wrap.appendChild(ed);
+      const loadBtn = document.createElement('div'); loadBtn.className = 'pill-btn cyan'; loadBtn.textContent = '読み込む';
+      loadBtn.addEventListener('click', () => loadYouTubeUrl(ed.textContent));
+      slot.appendChild(wrap); slot.appendChild(loadBtn);
+    } else if (state.source === 'file') {
+      const pick = document.createElement('div'); pick.className = 'pill-btn cyan';
+      pick.textContent = state.audioFileName ? 'ファイルを変更' : '音声を選ぶ';
+      pick.addEventListener('click', openAudioFilePicker);
+      slot.appendChild(pick);
+      if (state.audioFileName) {
+        const tl = document.createElement('div'); tl.className = 'file-timeline';
+        tl.innerHTML = `<div class="timeline-track"><div class="timeline-fill" id="fileTimeFill"></div></div><span class="time-lbl" id="fileTimeLbl">0:00</span>`;
+        tl.querySelector('.timeline-track').addEventListener('click', (e) => {
+          if (!fileAudio.duration) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          fileAudio.currentTime = clamp((e.clientX - r.left) / r.width, 0, 1) * fileAudio.duration;
+        });
+        slot.appendChild(tl);
+      }
+    } else {
+      const m = document.createElement('div'); m.className = 'pill-btn lime'; m.textContent = 'マイク入力'; m.addEventListener('click', () => startStreamCapture('mic'));
+      const tb = document.createElement('div'); tb.className = 'pill-btn violet'; tb.textContent = 'タブ音声'; tb.addEventListener('click', () => startStreamCapture('tab'));
+      slot.appendChild(m); slot.appendChild(tb);
+    }
+  }
+
+  function setSource(src, stopPrev = true) {
+    if (stopPrev && src !== state.source) stopAllSources();
+    state.source = src;
+    [...document.getElementById('sourceTabs').children].forEach(el => el.classList.toggle('active', el.dataset.source === src));
+    document.getElementById('ytPip').classList.toggle('visible', src === 'youtube' && !!state.youtubeId);
+    renderSourceSlot(); updateTransportUI();
+  }
+
+  function updateTransportUI() {
+    const btn = document.getElementById('btnPlay'), icon = document.getElementById('iconPlay'), txt = document.getElementById('txtPlay');
+    btn.classList.toggle('active', state.playing);
+    txt.textContent = state.playing ? '停止' : '再生';
+    icon.innerHTML = state.playing ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>' : '<polygon points="6,4 20,12 6,20"/>';
+    const led = document.getElementById('hudLed'), mode = document.getElementById('hudMode');
+    led.className = 'led';
+    if (state.playing) {
+      if (state.source === 'synth') { led.classList.add('on-lime'); mode.textContent = '内蔵シンセ再生中'; }
+      else if (state.source === 'file') { led.classList.add('on-cyan'); mode.textContent = '音声ファイル解析中'; }
+      else if (state.source === 'mic') { led.classList.add('on-violet'); mode.textContent = '外部音声解析中'; }
+      else { led.classList.add(state.youtubeTabCaptured ? 'on-lime' : 'on-amber'); mode.textContent = state.youtubeTabCaptured ? 'YouTube実音声解析中' : 'YouTubeテンポ連動中'; }
+    } else { led.classList.add('on-cyan'); mode.textContent = '待機プレビュー中'; }
+  }
+
+  function togglePlay() {
+    if (state.source === 'synth') { if (state.playing) { stopSynthLoop(); state.playing = false; } else { startSynthLoop(); state.playing = true; } }
+    else if (state.source === 'file') { if (!fileAudio.src) { openAudioFilePicker(); return; } ensureAudioCtx(); if (state.playing) { fileAudio.pause(); state.playing = false; } else { fileAudio.play().catch(()=>{}); state.playing = true; } }
+    else if (state.source === 'youtube') {
+      if (!ytPlayer) { const ed = document.querySelector('.editable-url'); if (ed && ed.textContent.trim()) loadYouTubeUrl(ed.textContent); else showToast('先にYouTubeのURLを入力してください', 'warn'); return; }
+      if (state.playing) { try { ytPlayer.pauseVideo(); } catch {} state.playing = false; } else { try { ytPlayer.playVideo(); } catch {} state.playing = true; }
+    } else { if (state.playing) stopAllSources(); else startStreamCapture('mic'); }
+    updateTransportUI();
+  }
+
+  function initPatternChips() {
+    renderChipRow('synthPatternGroup', [{ id: 'ambient', label: 'アンビエント（静か）' }, { id: 'techno', label: '4つ打ちビート' }], () => state.synthPattern, v => {
+      state.synthPattern = v; if (state.source === 'synth') renderSourceSlot();
+    });
+  }
+  function updateBpmUI() {
+    document.getElementById('telBpm').textContent = state.bpm;
+    document.getElementById('bpmFaderLbl').textContent = state.bpm;
+    const p = ((state.bpm - 60) / 120) * 100;
+    document.getElementById('bpmFaderFill').style.width = p + '%';
+    document.getElementById('bpmFaderThumb').style.left = p + '%';
+  }
+
+  /* =========================================================
+     8. EVENT WIRING
+     ========================================================= */
+  document.getElementById('sourceTabs').addEventListener('click', (e) => { const it = e.target.closest('.seg-item'); if (it) setSource(it.dataset.source); });
+  document.getElementById('rackTabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('.rack-tab'); if (!tab) return;
+    [...document.getElementById('rackTabs').children].forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.rack-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === tab.dataset.tab));
+  });
+
+  // Add / Toggle / Delete Layer
+  document.getElementById('btnAddLayer').addEventListener('click', () => {
+    if (state.layers.length >= MAX_LAYERS) { showToast(`レイヤーは最大${MAX_LAYERS}個までです`, 'warn'); return; }
+    const idx = state.layers.length;
+    const hues = [196, 268, 48, 335];
+    const bands = ['sub', 'mid', 'high', 'bass'];
+    state.layers.push(makeLayer({ name: `レイヤー ${idx + 1}`, hue: hues[idx % 4], band: bands[idx % 4], shape: idx % 5 }));
+    state.selectedLayerIdx = idx;
+    rebuildLayerLayout(idx);
+    renderLayerList(); renderLayerEditor();
+    showToast(`「レイヤー ${idx + 1}」を追加しました`);
+  });
+  document.getElementById('btnToggleLayerOn').addEventListener('click', () => {
+    const l = state.layers[state.selectedLayerIdx]; if (!l) return;
+    l.enabled = !l.enabled; renderLayerList(); renderLayerEditor();
+  });
+  document.getElementById('btnDeleteLayer').addEventListener('click', () => {
+    if (state.layers.length <= 1) { showToast('最低1つのレイヤーが必要です', 'warn'); return; }
+    state.layers.splice(state.selectedLayerIdx, 1);
+    state.selectedLayerIdx = Math.max(0, state.selectedLayerIdx - 1);
+    for (let i = 0; i < MAX_LAYERS; i++) if (state.layers[i]) rebuildLayerLayout(i);
+    renderLayerList(); renderLayerEditor();
+    showToast('レイヤーを削除しました');
+  });
+
+  // Threshold live slider
+  const thTrack = document.getElementById('layerThreshTrack');
+  thTrack.addEventListener('pointerdown', (e) => {
+    const l = state.layers[state.selectedLayerIdx]; if (!l) return;
+    thTrack.setPointerCapture(e.pointerId);
+    const setX = (cx) => {
+      const r = thTrack.getBoundingClientRect();
+      l.threshold = clamp((cx - r.left) / r.width, 0, 0.95);
+      document.getElementById('layerThreshLbl').textContent = Math.round(l.threshold * 100) + '%';
+      document.getElementById('layerThreshLine').style.left = (l.threshold * 100) + '%';
+    };
+    setX(e.clientX);
+    const mv = (ev) => setX(ev.clientX);
+    const up = () => { thTrack.removeEventListener('pointermove', mv); thTrack.removeEventListener('pointerup', up); renderLayerList(); };
+    thTrack.addEventListener('pointermove', mv); thTrack.addEventListener('pointerup', up);
+  });
+
+  // Layer Hue strip
+  const lHue = document.getElementById('layerHueStrip');
+  lHue.addEventListener('pointerdown', (e) => {
+    const l = state.layers[state.selectedLayerIdx]; if (!l) return;
+    lHue.setPointerCapture(e.pointerId);
+    const setX = (cx) => {
+      const r = lHue.getBoundingClientRect();
+      l.hue = clamp((cx - r.left) / r.width, 0, 1) * 360;
+      document.getElementById('layerHueLbl').textContent = Math.round(l.hue) + '°';
+      document.getElementById('layerHueMarker').style.left = (l.hue / 360 * 100) + '%';
+      renderLayerList();
+    };
+    setX(e.clientX);
+    const mv = (ev) => setX(ev.clientX);
+    const up = () => { lHue.removeEventListener('pointermove', mv); lHue.removeEventListener('pointerup', up); renderLayerEditor(); };
+    lHue.addEventListener('pointermove', mv); lHue.addEventListener('pointerup', up);
+  });
+
+  // Lake toggles
+  const bindTog = (id, key) => { const el = document.getElementById(id); el.addEventListener('click', () => { state[key] = !state[key]; el.classList.toggle('on', state[key]); }); };
+  bindTog('togReflect', 'showReflect'); bindTog('togRings', 'showRings'); bindTog('togMoon', 'showMoon'); bindTog('togOrbit', 'autoOrbit');
+
+  // BPM fader
+  const bpmF = document.getElementById('bpmFader');
+  bpmF.addEventListener('pointerdown', (e) => {
+    bpmF.setPointerCapture(e.pointerId);
+    const upd = (cx) => { const r = bpmF.getBoundingClientRect(); state.bpm = Math.round(60 + clamp((cx - r.left) / r.width, 0, 1) * 120); updateBpmUI(); };
+    upd(e.clientX);
+    const mv = (ev) => upd(ev.clientX);
+    const up = () => { bpmF.removeEventListener('pointermove', mv); bpmF.removeEventListener('pointerup', up); if (state.source === 'synth' && state.playing) startSynthLoop(); };
+    bpmF.addEventListener('pointermove', mv); bpmF.addEventListener('pointerup', up);
+  });
+
+  // Top bar actions
+  document.getElementById('btnPlay').addEventListener('click', togglePlay);
+  document.getElementById('btnResetCam').addEventListener('click', () => { camOrbit.targetTheta = 0.28; camOrbit.targetPhi = 1.37; camOrbit.targetRadius = 34; });
+  document.getElementById('btnToggleRack').addEventListener('click', (e) => { state.rackOpen = !state.rackOpen; document.getElementById('workspace').classList.toggle('rack-collapsed', !state.rackOpen); e.currentTarget.classList.toggle('active', state.rackOpen); setTimeout(resizeAll, 60); });
+  document.getElementById('btnToggleScope').addEventListener('click', () => { state.scopeOpen = !state.scopeOpen; document.getElementById('stageCol').classList.toggle('scope-collapsed', !state.scopeOpen); document.getElementById('scopeArrow').textContent = state.scopeOpen ? '▾' : '▸'; setTimeout(resizeAll, 60); });
+  document.getElementById('btnSnapshot').addEventListener('click', () => { const a = document.createElement('a'); a.download = `hoshiko-${Date.now()}.png`; a.href = glCanvas.toDataURL('image/png'); a.click(); showToast('画像を保存しました'); });
+
+  // Save/Load/Copy
+  document.getElementById('btnSaveUserPatch').addEventListener('click', () => {
+    try { localStorage.setItem('hoshiko_patch_v3', JSON.stringify({ lake: state.lake, layers: state.layers })); showToast('ブラウザに保存しました'); } catch { showToast('保存できませんでした', 'warn'); }
+  });
+  document.getElementById('btnLoadUserPatch').addEventListener('click', () => {
+    try {
+      const raw = localStorage.getItem('hoshiko_patch_v3'); if (!raw) { showToast('保存データが見つかりません', 'warn'); return; }
+      const d = JSON.parse(raw); state.lake = d.lake; state.layers = d.layers; state.selectedLayerIdx = 0;
+      for (let i = 0; i < MAX_LAYERS; i++) if (state.layers[i]) rebuildLayerLayout(i);
+      initGlobalKnobs(); renderLayerList(); renderLayerEditor(); showToast('保存データを読み込みました');
+    } catch { showToast('読み込みに失敗しました', 'err'); }
+  });
+  document.getElementById('btnCopyPatch').addEventListener('click', () => {
+    const json = JSON.stringify({ lake: state.lake, layers: state.layers });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).then(() => showToast('設定JSONをコピーしました')).catch(() => {});
+  });
+
+  // Camera Drag
+  let orbitDragging = false, lastPX = 0, lastPY = 0;
+  const cWrap = document.getElementById('canvasWrap');
+  cWrap.addEventListener('pointerdown', (e) => { if (e.target !== glCanvas) return; orbitDragging = true; lastPX = e.clientX; lastPY = e.clientY; });
+  window.addEventListener('pointermove', (e) => {
+    if (!orbitDragging) return;
+    camOrbit.targetTheta -= (e.clientX - lastPX) * 0.0055;
+    camOrbit.targetPhi = clamp(camOrbit.targetPhi - (e.clientY - lastPY) * 0.005, 0.25, 1.54);
+    lastPX = e.clientX; lastPY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => { orbitDragging = false; });
+  cWrap.addEventListener('wheel', (e) => { e.preventDefault(); camOrbit.targetRadius = clamp(camOrbit.targetRadius + e.deltaY * 0.028, 12, 85); }, { passive: false });
+
+  // YouTube PiP
+  document.getElementById('ytMinBtn').addEventListener('click', () => document.getElementById('ytPip').classList.toggle('minimized'));
+  document.getElementById('ytCloseBtn').addEventListener('click', () => document.getElementById('ytPip').classList.remove('visible'));
+  document.getElementById('ytCaptureTabBtn').addEventListener('click', () => startStreamCapture('tab'));
+
+  // File drag drop
+  const dropOverlay = document.getElementById('dropOverlay');
+  window.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.add('visible'); });
+  window.addEventListener('dragleave', (e) => { if (e.relatedTarget === null) dropOverlay.classList.remove('visible'); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); dropOverlay.classList.remove('visible'); if (e.dataTransfer.files && e.dataTransfer.files[0]) loadAudioFile(e.dataTransfer.files[0]); });
+
+  window.addEventListener('keydown', (e) => { if (e.target.isContentEditable) return; if (e.code === 'Space') { e.preventDefault(); togglePlay(); } });
+
+  // Main loop
+  let lastT = performance.now(), fpsCount = 0, fpsTime = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    updateAudio(dt, now / 1000);
+    updateScene(dt);
+    renderScopes();
+
+    // Update live threshold meters & status badges!
+    layerListRefs.forEach((ref, idx) => {
+      const l = state.layers[idx]; if (!l) return;
+      const v = audioVals[l.band] !== undefined ? audioVals[l.band] : 0;
+      const lit = l.enabled && (l.band === 'always' || v >= l.threshold);
+      ref.statusEl.textContent = !l.enabled ? 'OFF' : (lit ? '発光中' : '待機');
+      ref.statusEl.classList.toggle('lit', lit);
+    });
+    const selL = state.layers[state.selectedLayerIdx];
+    if (selL) {
+      const v = audioVals[selL.band] !== undefined ? audioVals[selL.band] : 0;
+      const meter = document.getElementById('layerThreshMeter');
+      const tag = document.getElementById('layerThreshTag');
+      meter.style.width = Math.round(v * 100) + '%';
+      const lit = selL.band === 'always' || v >= selL.threshold;
+      meter.style.background = lit ? `hsl(${selL.hue}, 88%, 60%)` : '#475569';
+      tag.textContent = lit ? 'しきい値超過・発光中' : `現在 ${Math.round(v * 100)}%`;
+    }
+
+    if (state.source === 'file' && fileAudio.duration) {
+      const fill = document.getElementById('fileTimeFill'), lbl = document.getElementById('fileTimeLbl');
+      if (fill && lbl) { fill.style.width = (fileAudio.currentTime / fileAudio.duration * 100) + '%'; lbl.textContent = `${Math.floor(fileAudio.currentTime / 60)}:${String(Math.floor(fileAudio.currentTime % 60)).padStart(2, '0')}`; }
+    }
+
+    fpsCount++; fpsTime += dt;
+    if (fpsTime >= 0.5) { document.getElementById('telFps').textContent = Math.round(fpsCount / fpsTime); fpsCount = 0; fpsTime = 0; }
+    requestAnimationFrame(loop);
+  }
+
+  resizeAll();
+  renderSourceSlot();
+  initPatternChips();
+  updateBpmUI();
+  applyPreset(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
